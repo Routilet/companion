@@ -24,7 +24,7 @@
   <section id="result" class="ui-panel"><div class="output-heading ui-panel-header"><h2 id="outputHeading">实际输出</h2></div><div id="results"></div><div class="resulthead"><span id="resultTitle" role="status"></span><span id="stale" hidden>结果已过期</span><span class="spacer"></span><span id="resultMeta" class="muted note"></span><button id="editExpected" class="quiet ui-button" hidden>编辑预期</button><button id="rawToggle" class="quiet ui-button" hidden>原始文本</button><details id="runDetails" class="run-details"><summary title="查看运行环境和比较规则">详情</summary><p id="meta"></p><p>比较忽略行尾空格、制表符、末尾空行和 CRLF 差异；不代表 OJ 判定。</p></details></div><section id="diagnosticsSection" hidden><h3>编译诊断</h3><div id="diagnostics"></div></section></section></div>
   <progress id="progress" hidden></progress><p id="observerState" class="muted note" role="status" hidden></p>
  </div>
- <p id="status" role="status" class="notice">正在连接本地应用…</p>
+ <div id="messages" class="messages" aria-label="操作提示" hidden></div><p id="status" role="status" class="notice">正在连接本地应用…</p>
 </main>
 <section id="manualDialog" aria-label="离线函数手册" hidden><article id="manualDetail" class="ui-prose"></article><div class="manualFoot"><p id="manualVersion" class="muted"></p><p id="manualStatus" role="status"></p></div></section>
 </div></div>

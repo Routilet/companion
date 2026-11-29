@@ -108,7 +108,7 @@ test('new file and rename use embedded dialogs, cancel and Unicode names',async 
  assert.deepEqual(await p.evaluate(()=>fixture.calls.find(c=>c[0]==='Rename')),['Rename','改名.c']);
  await p.evaluate(()=>fixture.failCreate=true);
  await p.locator('#new').click();await p.locator('#actionAccept').click();
- await p.waitForFunction(()=>document.querySelector('#status').textContent.includes('文件已存在')&&!document.querySelector('#new').disabled);
+ await p.waitForFunction(()=>document.querySelector('#messages').textContent.includes('文件已存在')&&!document.querySelector('#new').disabled);
  assert.equal(await p.locator('#title').textContent(),'改名.c');
 });
 test('observe saves current sample, starts without confirmation and surfaces error',async t=>{
@@ -315,7 +315,7 @@ test('import preview and apply show indeterminate progress, block dismissal, and
  await p.keyboard.press('Escape');assert.equal(await p.locator('#ojImportProgress').isVisible(),true);
  await p.evaluate(()=>fixture.failPreview());
  await p.locator('#ojImportProgress').waitFor({state:'hidden'});
- await p.waitForFunction(()=>document.querySelector('#status').textContent.includes('获取比赛失败')&&!document.querySelector('#ojImport').disabled);
+ await p.waitForFunction(()=>document.querySelector('#messages').textContent.includes('获取比赛失败')&&!document.querySelector('#ojImport').disabled);
  await startPreview();await p.evaluate(()=>fixture.finishPreview());await p.locator('#ojImportPreview').waitFor();
  assert.equal(await p.locator('#ojImportProgress').isVisible(),false);
  assert.equal(await p.evaluate(()=>fixture.calls.filter(c=>c[0]==='OJApplyImport').length),0);
