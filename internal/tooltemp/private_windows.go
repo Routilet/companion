@@ -31,7 +31,7 @@ func secureParent(root,user string)error{
   attr,err:=windows.GetFileAttributes(ptr);if err!=nil{return err}
   if attr&windows.FILE_ATTRIBUTE_DIRECTORY==0||attr&windows.FILE_ATTRIBUTE_REPARSE_POINT!=0{return fmt.Errorf("目录不是普通本地目录：%s",p)}
   sd,err:=windows.GetNamedSecurityInfo(p,windows.SE_FILE_OBJECT,windows.OWNER_SECURITY_INFORMATION|windows.DACL_SECURITY_INFORMATION);if err!=nil{return err}
-  owner,_,err:=sd.Owner();if err!=nil{return err};if owner==nil||!trusted(owner.String()){return fmt.Errorf("目录所有者不受信任：%s",p)}
+  owner,_,err:=sd.Owner();if err!=nil{return err};if owner==nil{return fmt.Errorf("无法确定目录所有者：%s",p)};if !trusted(owner.String()){return fmt.Errorf("目录所有者不受信任：%s (%s)",p,owner.String())}
   acl,_,err:=sd.DACL();if err!=nil{return err};if acl==nil{return fmt.Errorf("目录没有限制访问的 ACL：%s",p)}
   for i:=uint32(0);i<uint32(acl.AceCount);i++{
    var ace *windows.ACCESS_ALLOWED_ACE
