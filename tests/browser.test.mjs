@@ -108,7 +108,7 @@ test('new file and rename use embedded dialogs, cancel and Unicode names',async 
  assert.deepEqual(await p.evaluate(()=>fixture.calls.find(c=>c[0]==='Rename')),['Rename','改名.c']);
  await p.evaluate(()=>fixture.failCreate=true);
  await p.locator('#new').click();await p.locator('#actionAccept').click();
- await p.waitForFunction(()=>document.querySelector('#status').textContent.includes('文件已存在')&&!document.querySelector('#new').disabled);
+ await p.waitForFunction(()=>document.querySelector('#messages').textContent.includes('文件已存在')&&!document.querySelector('#new').disabled);
  assert.equal(await p.locator('#title').textContent(),'改名.c');
 });
 test('observe saves current sample, starts without confirmation and surfaces error',async t=>{
@@ -122,7 +122,14 @@ test('observe saves current sample, starts without confirmation and surfaces err
  await p.waitForFunction(()=>document.querySelector('#observerState').textContent.includes('已关闭'));
  await p.evaluate(()=>fixture.failObserve=true);
  await p.locator('#observe').click();
- await p.waitForFunction(()=>document.querySelector('#observerState').textContent.includes('尚未安装')&&!document.querySelector('#observe').disabled);
+ await p.waitForFunction(()=>document.querySelector('#messages').textContent.includes('尚未安装')&&!document.querySelector('#observe').disabled);
+ const message=p.locator('#messages .message[data-kind="error"]').first();
+ assert.equal(await message.isVisible(),true);
+ assert.equal(await message.getByText('详情',{exact:true}).isVisible(),true);
+ await p.locator('#add').click();
+ assert.equal(await message.isVisible(),true);
+ await message.getByRole('button',{name:'关闭提示：Observer 启动或运行失败'}).click();
+ assert.equal(await message.count(),0);
 });
 test('cancel dirty navigation and delete confirmation preserve samples',async t=>{
  const p=await setup(t);
@@ -293,12 +300,15 @@ test('recent contests are the default import surface; link entry is optional',as
  await p.locator('#ojImportPreview button[value=cancel]').click();
  await p.locator('#ojImport').click();await p.locator('#ojImportMode').click();assert.equal(await p.locator('#ojImportURL').isVisible(),true);await p.locator('#ojImportURL').fill('https://accoding.buaa.edu.cn/problemset/42');assert.equal(await p.locator('#ojImportConfirm').isEnabled(),true);await p.locator('#ojImportDialog button[value=cancel]').click();
 });
-test('51 contest problems fit a compact matrix, no repeated unsubmitted label, selection stays visible',async t=>{
- const p=await setup(t);await p.setViewportSize({width:1040,height:720});await p.evaluate(()=>{fixture.ojAvailable=true;fixture.ojBinding={title:'很长的题目标题',label:'A',target:{kind:'contest',contestId:'1359',problemId:'1'}};fixture.ojItems=Array.from({length:51},(_,i)=>{const label=i<26?String.fromCharCode(65+i):'A'+String.fromCharCode(65+i-26);const path='/work/'+label+'.c';return {path,directory:'/work',group:'复习赛',binding:{title:'题目 '+label,label,contestTitle:'R-2026级C语言程序设计期末复习赛',target:{kind:'contest',contestId:'1359',problemId:String(i+1)}}}});fixture.ojJudges=Object.fromEntries(fixture.ojItems.map(x=>[x.path,{status:{accepted:false},checked:'2026-11-27T00:00:00Z'}]));fixture.cases=[{input:'1',expected:'2'}]});
+test('51 contest problems show titles in a scrollable list and preserve recorded order',async t=>{
+ const p=await setup(t);await p.setViewportSize({width:1040,height:720});await p.evaluate(()=>{fixture.ojAvailable=true;fixture.ojBinding={title:'很长的题目标题',label:'A',target:{kind:'contest',contestId:'1359',problemId:'1'}};fixture.ojItems=Array.from({length:51},(_,i)=>{const label=i<26?String.fromCharCode(65+i):'A'+String.fromCharCode(65+i-26);const path='/work/'+label+'.c';return {path,directory:'/work',group:'复习赛',binding:{title:'题目 '+label,label,contestOrder:51-i,contestTitle:'R-2026级C语言程序设计期末复习赛',target:{kind:'contest',contestId:'1359',problemId:String(i+1)}}}});fixture.ojJudges=Object.fromEntries(fixture.ojItems.map(x=>[x.path,{status:{accepted:false},checked:'2026-11-27T00:00:00Z'}]));fixture.cases=[{input:'1',expected:'2'}]});
  await p.locator('#settings').click();await p.waitForFunction(()=>document.querySelector('#adapterConfigStatus').textContent==='可用');await p.locator('#closeConfig').click();await p.locator('#ojMode').click();await p.waitForFunction(()=>document.querySelectorAll('.oj-problem').length===51&&!document.querySelector('#ojBinding').hidden);
  assert.equal(await p.locator('#ojTree').getByText('未提交',{exact:true}).count(),0);assert.equal(await p.locator('#path').isVisible(),false);
  const layout=await p.evaluate(()=>{const tree=document.querySelector('#ojTree'),first=tree.firstElementChild,last=tree.lastElementChild;return {height:tree.clientHeight,content:tree.scrollHeight,first:first.getBoundingClientRect().top,last:last.getBoundingClientRect().bottom,top:tree.getBoundingClientRect().top,bottom:tree.getBoundingClientRect().bottom}});
- assert.ok(layout.content<=layout.height+2,JSON.stringify(layout));assert.ok(layout.first>=layout.top&&layout.last<=layout.bottom,JSON.stringify(layout));
+ assert.ok(layout.content>layout.height,JSON.stringify(layout));
+ assert.equal(await p.locator('#ojTree').evaluate(e=>e.classList.contains('oj-matrix')),false);
+ assert.match(await p.locator('.oj-problem').first().textContent(),/AY · 题目 AY/);
+ assert.match(await p.locator('.oj-problem').last().textContent(),/A · 题目 A/);
 });
 
 test('import preview and apply show indeterminate progress, block dismissal, and recover after failure',async t=>{
@@ -312,7 +322,7 @@ test('import preview and apply show indeterminate progress, block dismissal, and
  await p.keyboard.press('Escape');assert.equal(await p.locator('#ojImportProgress').isVisible(),true);
  await p.evaluate(()=>fixture.failPreview());
  await p.locator('#ojImportProgress').waitFor({state:'hidden'});
- await p.waitForFunction(()=>document.querySelector('#status').textContent.includes('获取比赛失败')&&!document.querySelector('#ojImport').disabled);
+ await p.waitForFunction(()=>document.querySelector('#messages').textContent.includes('获取比赛失败')&&!document.querySelector('#ojImport').disabled);
  await startPreview();await p.evaluate(()=>fixture.finishPreview());await p.locator('#ojImportPreview').waitFor();
  assert.equal(await p.locator('#ojImportProgress').isVisible(),false);
  assert.equal(await p.evaluate(()=>fixture.calls.filter(c=>c[0]==='OJApplyImport').length),0);

@@ -3,6 +3,7 @@
 package localrun
 
 import (
+ "github.com/Routilet/companion/internal/tooltemp"
  "bytes"
  "context"
  "crypto/sha256"
@@ -150,6 +151,7 @@ func childEnv(compiler string)[]string{
  return append(env,"Path="+filepath.Dir(compiler))
 }
 func artifactArg(cwd,p string)string{
+ if runtime.GOOS=="windows"{return p}
  r,e:=filepath.Rel(cwd,p);if e!=nil{return p};return "."+string(filepath.Separator)+r
 }
 
@@ -211,12 +213,13 @@ func batchProgress(ctx context.Context,path,compiler string,cs CaseSet,selection
  total:=len(cs.Cases);if selection>=0{total=1}
  report:=func(phase string,completed int){if progress!=nil{progress(Progress{phase,completed,total,result.RunID})}}
  report("compiling",0)
- dir,e:=os.MkdirTemp("","companion-run-");if e!=nil{return result,e}
+ lang:="c";if isCPP(s.Path){lang="c++"}
+ dir,e:=tooltemp.MkdirForCompiler(ctx,"companion-run-",cc,s.Directory,lang,childEnv(cc));if e!=nil{return result,e}
  defer func(){if e:=os.RemoveAll(dir);e!=nil&&err==nil{err=fmt.Errorf("清理临时目录失败: %w",e)}}()
  snapshot:=filepath.Join(dir,"source"+strings.ToLower(filepath.Ext(s.Path)));program:=filepath.Join(dir,"program")
  if runtime.GOOS=="windows"{program+=".exe"}
  if e=os.WriteFile(snapshot,prepared.Bytes,0600);e!=nil{return result,e}
- env:=childEnv(cc)
+ env:=tooltemp.Env(childEnv(cc),dir)
  args:=append(append([]string{},flagsFor(s.Path)...),artifactArg(s.Directory,snapshot),"-o",artifactArg(s.Directory,program),"-lm")
  result.Compilation=process(ctx,cc,args,s.Directory,"",env,30*time.Second)
  result.Diagnostics=diagnostics(result.Compilation.Stderr,snapshot,s.Path)

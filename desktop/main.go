@@ -356,3 +356,8 @@ func main(){
  win.OnWindowEvent(events.Common.WindowFilesDropped,func(e *application.WindowEvent){if ctx:=e.Context();ctx!=nil{d.mu.Lock();d.drop=append([]string(nil),ctx.DroppedFiles()...);d.mu.Unlock()}})
  if e:=app.Run();e!=nil{log.Fatal(e)}
 }
+
+// CopyDiagnostic copies only text explicitly requested by the user in a message.
+func(d *Desktop) CopyDiagnostic(text string)error{if !d.native.Clipboard.SetText(text){return errors.New("无法写入系统剪贴板")};return nil}
+
+func(d *Desktop) OpenProjectLink(project string,issues bool)error{return localrun.OpenProjectLink(project,issues)}

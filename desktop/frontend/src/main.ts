@@ -7,6 +7,7 @@ import {installWorkbench} from "./oj-workbench.js";
 import {installDocument} from "./local-document.js";
 import {installManual} from "./manual.js";
 import {installDialogs} from "./dialogs.js";
+import {installMessages} from "./messages.js";
 export {};
 type Source={path:string;directory:string;name:string};
 type Nav={root:string;source:Source};
@@ -40,6 +41,8 @@ let observing=false,observerPolling=false,rawResult=false;
 let editorPath="",prepared:Submission|undefined,runningTest=false,dropCheck=false,progressCheck=false;
 const language=(s:Source)=>/\.c$/i.test(s.name)?"c":"cpp";
 const status=el("status"),result=el("result"),stale=el("stale");
+const notify=installMessages(status,el("messages"),value=>call("CopyDiagnostic",value));
+function reportError(e:unknown,title="操作失败"){const detail=String(e);const compiler=/未找到 C\/C\+\+ 编译器|compiler.*not found/i.test(detail);const temp=detail.includes("ROUTILET_TEMP");notify("error",compiler?"未找到编译器":temp?"工具链临时目录不可用":title,compiler?"请安装 GCC/Clang 或在设置中指定编译器。":temp?"请在 Routilet 设置 → 工具链兼容性中选择目录并检查。其他功能仍可使用。":"请检查当前文件、设置或网络状态后重试；具体原因见详情。",detail,compiler?{label:"打开设置",run:()=>btn("settings").click()}:undefined)}
 const noticeObserver=new MutationObserver(()=>{el("observerState").hidden=!el("observerState").textContent;status.hidden=!status.textContent});noticeObserver.observe(el("observerState"),{childList:true,characterData:true,subtree:true});noticeObserver.observe(status,{childList:true,characterData:true,subtree:true});
 const labels:Record<string,string>={completed:"测试完成",passed:"通过",mismatch:"输出不一致",ran:"已运行（无预期）",compilation_failed:"编译失败",runtime_failed:"运行失败",timeout:"超时",cancelled:"已取消",output_limit:"输出超限"};
 async function call<T>(method:string,...args:unknown[]):Promise<T>{
@@ -76,7 +79,7 @@ function renderCases(){
  btn("run").querySelector(".control-label")!.textContent=c?"运行本组":"空输入运行";btn("run").hidden=runningTest||cases.length<2;btn("all").querySelector(".control-label")!.textContent=cases.length?"运行全部":"运行";updateControls();renderResult();
 }
 function applySet(s:CaseSet){cases=s.cases??[];revision=s.revision;dirty=false;saveError="";loaded=true;selected=Math.min(selected,Math.max(0,cases.length-1));renderCases();}
-async function reload(){loaded=false;updateControls();try{applySet(await call<CaseSet>("LoadCases"));status.textContent=""}catch(e){status.textContent=String(e)}finally{updateControls()}}
+async function reload(){loaded=false;updateControls();try{applySet(await call<CaseSet>("LoadCases"));status.textContent=""}catch(e){reportError(e)}finally{updateControls()}}
 async function select(nav:Nav){
  if(!nav.root)return;
  navEpoch++;clearTimeout(saveTimer);saveError="";editingExpected=false;
@@ -86,7 +89,7 @@ async function select(nav:Nav){
  source=nav.source.path?nav.source:undefined;cases=[];selected=0;last=undefined;dirty=false;loaded=false;result.hidden=true;el("orphans").replaceChildren();
  el("title").textContent=source?.name??"选择一个源文件";el("title").title=source?.path??"";el("path").hidden=false;el("path").textContent=source?source.directory.slice(root.length).replace(/^[\\/]/,"")||(root.split(/[\\/]/).filter(Boolean).at(-1)??root):root;el("path").title=source?.path??root;el("work").hidden=!source;el("fileActions").hidden=!source;el("batchSummary").textContent="";
  if(source){let dir=source.directory;while(dir&&dir!==root){expanded.add(dir);const next=dir.replace(/[\\/][^\\/]+$/,"");if(next===dir||next.length<root.length)break;dir=next}compiler.value=compilerByLanguage[language(source)];const wasMissing=seenMissing.has(source.path);if(wasMissing)await call("Invalidate",source.path);await reload();
-  if(seenMissing.has(source.path)&&revision!=="missing"){if(!await dialogs.confirm("此路径曾消失，存在旧测试数据。是否继续使用这些样例？")){loaded=false;status.textContent="未确认旧样例；请重新选择文件";}else seenMissing.delete(source.path)}
+  if(seenMissing.has(source.path)&&revision!=="missing"){if(!await dialogs.confirm("此路径曾消失，存在旧测试数据。是否继续使用这些样例？")){loaded=false;notify("warning","未确认旧样例","请重新选择文件。");}else seenMissing.delete(source.path)}
   if(loaded){const cached=await call<Result|null>("Cached",compiler.value.trim());if(cached){if(seenMissing.has(source.path))cached.stale=true;show(cached)}await showOrphans()}
  }
  await documentReader.refresh(source?.path??"");await refreshTree(true);if(workbench.active()&&!ojAccount.connecting())await syncOJWorkspace(false);else if(workbench.active())workbench.draw();updateControls();
@@ -156,18 +159,18 @@ async function refreshTree(force=false){
   if(source&&!busy&&!dirty&&!saveFlight){
    const selectedPath=source.path;const exists=await call<boolean>("CheckSelected");
    if(epoch!==navEpoch||source?.path!==selectedPath)return;
-   if(!exists){seenMissing.add(selectedPath);markStale();loaded=false;updateControls();status.textContent="源文件已移走或删除；样例仍保留。"}
+   if(!exists){seenMissing.add(selectedPath);markStale();loaded=false;updateControls();notify("warning","源文件已移走或删除","样例仍保留，请重新选择源文件。")}
   }
   if(last&&source&&!dirty&&!busy&&!saveFlight){const id=last.runId;if(!(await call<boolean>("IsCurrent",compiler.value.trim()))&&last?.runId===id&&epoch===navEpoch)markStale()}
  }catch(e){el("treeNotice").textContent=String(e);el("treeNotice").hidden=false;markStale()}finally{refreshing=false}
 }
-async function storeConfig(){try{await call("StoreConfig",compilerByLanguage.c.trim(),compilerByLanguage.cpp.trim(),editorPath.trim())}catch(e){status.textContent="配置保存失败："+String(e)}}
+async function storeConfig(){try{await call("StoreConfig",compilerByLanguage.c.trim(),compilerByLanguage.cpp.trim(),editorPath.trim())}catch(e){reportError(e,"配置保存失败")}}
 async function navigate(action:()=>Promise<void>){
  if(busy||dialogs.isOpen())return;
  if(manual.isOpen())manual.close();
- busy=true;updateControls();drawTree();try{await save();navEpoch++;await action();await storeConfig()}catch(e){status.textContent=String(e)}finally{busy=false;updateControls();drawTree();void refreshTree(true)}
+ busy=true;updateControls();drawTree();try{await save();navEpoch++;await action();await storeConfig()}catch(e){reportError(e)}finally{busy=false;updateControls();drawTree();void refreshTree(true)}
 }
-async function save(){clearTimeout(saveTimer);if(saveFlight)await saveFlight;if(!dirty)return;if(!loaded)throw Error("样例未加载，无法保存");const generation=editGeneration,path=source?.path,rev=revision,data=cases.map(c=>({...c}));saveError="";const task=(async()=>{try{const set=await call<CaseSet>("SaveCases",data,rev);if(source?.path!==path)throw Error("保存目标已变化");revision=set.revision;if(generation===editGeneration)dirty=false;else queueSave();saveError=""}catch(e){saveError=String(e);throw e}})();saveFlight=task;updateControls();try{await task}finally{if(saveFlight===task)saveFlight=undefined;updateControls()}}
+async function save(){clearTimeout(saveTimer);if(saveFlight)await saveFlight;if(!dirty)return;if(!loaded)throw Error("样例未加载，无法保存");const generation=editGeneration,path=source?.path,rev=revision,data=cases.map(c=>({...c}));saveError="";const task=(async()=>{try{const set=await call<CaseSet>("SaveCases",data,rev);if(source?.path!==path)throw Error("保存目标已变化");revision=set.revision;if(generation===editGeneration)dirty=false;else queueSave();saveError=""}catch(e){saveError=String(e);reportError(e,"样例保存失败（编辑内容仍保留）");throw e}})();saveFlight=task;updateControls();try{await task}finally{if(saveFlight===task)saveFlight=undefined;updateControls()}}
 function uiIcon(name:string){const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("class","ui-icon");svg.setAttribute("aria-hidden","true");const use=document.createElementNS("http://www.w3.org/2000/svg","use");use.setAttribute("href","#routilet-icon-"+name);svg.append(use);return svg}
 function node(tag:string,text:string,cls=""){const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;}
 function output(title:string,text:string){const d=node("div","","output-block");if(title)d.append(node("h3",title));d.append(node("pre",text||"（空输出）"));return d}
@@ -209,6 +212,7 @@ function renderResult(){
  el("resultTitle").textContent=c?labels[c.state]??c.state: r.state==="completed"?"当前样例尚未运行":labels[r.state]??r.state;
  el("resultTitle").className=c&&!past?c.state:"";
  el("resultMeta").textContent=c?c.process.elapsedMs+" ms"+(c.process.exitCode!==0?" · 退出码 "+c.process.exitCode:""):"";
+ if(r.state==="compilation_failed"){const banner=node("div","","message compile-failure");banner.dataset.kind="error";banner.setAttribute("role","alert");banner.append(node("strong","编译失败"),node("p","请根据编译诊断检查源代码、头文件和编译器配置。"));const b=node("button","复制编译日志","ui-button") as HTMLButtonElement;b.type="button";b.onclick=()=>{void call("CopyDiagnostic",[r.compilation.stdout,r.compilation.stderr].filter(Boolean).join("\n")).then(()=>{b.textContent="已复制"}).catch(e=>reportError(e,"复制日志失败"))};banner.append(b);wrap.append(banner)}
  if(c){
   if(past){const frozen=document.createElement("details");frozen.className="snapshot";frozen.append(node("summary","历史运行快照（非当前样例）"),output("本次输入",c.input));if(c.expected!==null)frozen.append(output("本次预期",c.expected));wrap.append(frozen)}
   if(tableMode&&c.expected!==null&&c.difference){
@@ -220,7 +224,7 @@ function renderResult(){
  }else wrap.append(node("pre",r.state==="completed"?"尚未运行":"无实际输出","output-placeholder"));
  for(const x of r.diagnostics??[]){const d=node("div","","diagnostic");d.append(node("p",x.severity+" · "+(x.file?x.file+":"+x.line+"："+x.message:x.message)));const more=document.createElement("details");more.append(node("summary","完整诊断"),node("pre",x.raw));d.append(more);diag.append(d)}
  if(r.compilation.stdout)diag.append(output("编译输出",r.compilation.stdout));
- if(!diag.childElementCount&&r.compilation.stderr)diag.append(output("编译错误",r.compilation.stderr));
+ if(r.compilation.stderr)diag.append(output("编译错误",r.compilation.stderr));
  el("diagnosticsSection").hidden=!diag.childElementCount;
 }
 function show(r:Result){last=r;rawResult=false;editingExpected=false;status.textContent="";renderTabs();renderResult()}
@@ -231,7 +235,7 @@ function openFileMenu(anchor:HTMLElement,entry:Entry){if(!fileMenu.hidden){close
 document.addEventListener("pointerdown",e=>{if(!fileMenu.hidden&&!fileMenu.contains(e.target as Node)&&!menuAnchor?.contains(e.target as Node))closeFileMenu();for(const d of Array.from(document.querySelectorAll<HTMLDetailsElement>("details.menu[open]")))if(!d.contains(e.target as Node))d.open=false});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!fileMenu.hidden){const a=menuAnchor;closeFileMenu();a?.focus()}if(e.key==="Escape")for(const d of Array.from(document.querySelectorAll<HTMLDetailsElement>("details.menu[open]")))d.open=false});
 fileMenu.addEventListener("click",()=>closeFileMenu());
-async function manageKit(path:string,group:string[]=[]){if(busy)return;busy=true;updateControls();try{await save();const r=await kitSwitch.run(path,group);if(r){if(source&&r.changed.includes(source.path)){last=undefined;prepared=undefined;renderCases();renderResult()}status.textContent="已切换 "+r.changed.length+" 个文件"+(r.failed.length?"；失败："+r.failed.join("；"):"")}}catch(e){status.textContent=String(e)}finally{busy=false;updateControls()}}
+async function manageKit(path:string,group:string[]=[]){if(busy)return;busy=true;updateControls();try{await save();const r=await kitSwitch.run(path,group);if(r){if(source&&r.changed.includes(source.path)){last=undefined;prepared=undefined;renderCases();renderResult()}notify(r.failed.length?"warning":"success","已切换 "+r.changed.length+" 个文件",r.failed.length?"另有 "+r.failed.length+" 个文件切换失败。":"",r.failed.join("\n"))}}catch(e){reportError(e)}finally{busy=false;updateControls()}}
 btn("kitCurrent").onclick=()=>{if(source)void manageKit(source.path)};btn("kitRoot").onclick=()=>void manageKit(root);btn("kitContest").onclick=()=>void manageKit("",workbench.groupPaths());btn("kitFileMenu").onclick=()=>{if(menuEntry)void manageKit(menuEntry.path)};
 for(const d of Array.from(document.querySelectorAll<HTMLDetailsElement>("details.menu"))){
  d.addEventListener("click",e=>{if((e.target as HTMLElement).closest("button"))d.open=false});
@@ -250,18 +254,18 @@ async function run(all:boolean){
  if(busy||!source||!loaded)return;
  busy=true;updateControls();renderCases();drawTree();
  try{await save();await storeConfig();runningTest=true;updateControls();el("progress").hidden=false;el("batchSummary").textContent="正在编译与运行…";status.textContent="";const r=await call<Result>("RunBatch",compiler.value.trim(),revision,all?-1:selected);show(r)}
- catch(e){status.textContent=String(e)}finally{runningTest=false;el("progress").hidden=true;busy=false;renderCases();drawTree()}
+ catch(e){reportError(e)}finally{runningTest=false;el("progress").hidden=true;busy=false;renderCases();drawTree()}
 }
 btn("open").onclick=()=>void navigate(async()=>select(await call<Nav>("ChooseSource")));
 btn("openFolder").onclick=()=>void navigate(async()=>select(await call<Nav>("ChooseFolder")));
 btn("refreshTree").onclick=()=>void refreshTree(true);
-btn("ojImport").onclick=()=>{void navigate(async()=>{if(!await ojAccount.requireLogin())return;const r=await ojImport.run(source?.path??"",root);if(!r)return;await select(r.nav);await syncOJWorkspace();status.textContent=`导入完成 ${r.completed.length} 题，跳过 ${r.skipped.length} 题，失败 ${r.failed.length} 题。`+(r.failed.length?" "+r.failed.join("；"):"");const warning=await call<string>("KitCreationWarning");if(warning)status.textContent+="；新建 C 文件未接入 Exam Kit："+warning})};
-btn("ojOpenOriginal").onclick=async()=>{const path=source?.path;if(!path||busy)return;try{await call("OJOpenOriginal",path)}catch(e){status.textContent=String(e)}};
-btn("ojUnbind").onclick=async()=>{const path=source?.path;if(!path||busy||!await dialogs.confirm("取消题目关联？代码和样例不会改变。","取消关联")||source?.path!==path)return;busy=true;updateControls();try{await call("OJUnbind",path);await syncOJWorkspace();status.textContent="已取消题目关联，代码和样例已保留。"}catch(e){status.textContent=String(e)}finally{busy=false;updateControls()}};
-function newFile(dir=root){return navigate(async()=>{const target=await dialogs.create(dir,()=>call<string>("ChooseCreateDirectory"));if(target){await select(await call<Nav>("Create",target.dir,target.name));if(/\.c$/i.test(target.name)){const warning=await call<string>("KitCreationWarning");if(warning)status.textContent="已创建普通 C 文件；Exam Kit 未接入："+warning}}})}
+btn("ojImport").onclick=()=>{void navigate(async()=>{if(!await ojAccount.requireLogin())return;const r=await ojImport.run(source?.path??"",root);if(!r)return;await select(r.nav);await syncOJWorkspace();notify(r.failed.length?"warning":"success",`导入完成 ${r.completed.length} 题，跳过 ${r.skipped.length} 题，失败 ${r.failed.length} 题。`,r.failed.length?"请检查未成功导入的题目后重试。":"",r.failed.join("\n"));const warning=await call<string>("KitCreationWarning");if(warning)notify("warning","新建 C 文件未接入 Exam Kit","请检查资源安装。",warning)})};
+btn("ojOpenOriginal").onclick=async()=>{const path=source?.path;if(!path||busy)return;try{await call("OJOpenOriginal",path)}catch(e){reportError(e)}};
+btn("ojUnbind").onclick=async()=>{const path=source?.path;if(!path||busy||!await dialogs.confirm("取消题目关联？代码和样例不会改变。","取消关联")||source?.path!==path)return;busy=true;updateControls();try{await call("OJUnbind",path);await syncOJWorkspace();notify("success","已取消题目关联，代码和样例已保留。")}catch(e){reportError(e)}finally{busy=false;updateControls()}};
+function newFile(dir=root){return navigate(async()=>{const target=await dialogs.create(dir,()=>call<string>("ChooseCreateDirectory"));if(target){await select(await call<Nav>("Create",target.dir,target.name));if(/\.c$/i.test(target.name)){const warning=await call<string>("KitCreationWarning");if(warning)notify("warning","已创建普通 C 文件","Exam Kit 未接入，请检查资源安装。",warning)}}})}
 btn("new").onclick=()=>void newFile();
 btn("newHere").onclick=()=>{const e=menuEntry;void newFile(e?.directory?e.path:source?.directory??root)};
-async function newFolder(dir:string){if(busy)return;busy=true;updateControls();drawTree();try{const name=await dialogs.name("新建文件夹","在 "+dir+" 中新建文件夹","新文件夹","新建");if(!name)return;const path=await call<string>("CreateFolder",dir,name);expanded.add(dir);expanded.add(path)}catch(e){status.textContent=String(e)}finally{busy=false;updateControls();await refreshTree(true);drawTree()}}
+async function newFolder(dir:string){if(busy)return;busy=true;updateControls();drawTree();try{const name=await dialogs.name("新建文件夹","在 "+dir+" 中新建文件夹","新文件夹","新建");if(!name)return;const path=await call<string>("CreateFolder",dir,name);expanded.add(dir);expanded.add(path)}catch(e){reportError(e)}finally{busy=false;updateControls();await refreshTree(true);drawTree()}}
 btn("newFolderHere").onclick=()=>{const e=menuEntry;void newFolder(e?.directory?e.path:source?.directory??root)};
 btn("newRootFolder").onclick=()=>void newFolder(root);
 btn("locateFile").onclick=()=>void locateFile();btn("collapseTree").onclick=()=>{expanded=new Set([root]);drawTree()};
@@ -272,23 +276,23 @@ setInterval(async()=>{
  if(!runtime)return;
  if(runningTest&&!progressCheck){progressCheck=true;try{const p=await call<Progress>("Progress");if(!runningTest)return;const bar=el<HTMLProgressElement>("progress");if(p.phase==="compiling"){bar.removeAttribute("value");el("batchSummary").textContent="正在编译…"}else if(p.phase==="running"){bar.max=Math.max(1,p.total);bar.value=p.completed;el("batchSummary").textContent="正在运行 "+p.completed+" / "+p.total+" 组"}}catch{}finally{progressCheck=false}}
  if(dropCheck)return;dropCheck=true;
- try{const p=await call<string[]|null>("TakeDrop");if(!p?.length)return;if(p.length!==1){status.textContent="一次仅支持拖入一个文件或文件夹";return}if(busy||dialogs.isOpen()||el<HTMLDialogElement>("preview").open||el<HTMLDialogElement>("config").open||!el("manualDialog").hidden||el<HTMLDialogElement>("editorDialog").open||el<HTMLDialogElement>("ojAccountDialog").open||el<HTMLDialogElement>("kitDialog").open){status.textContent="请结束当前操作后重新拖入";return}await navigate(async()=>select(await call<Nav>("OpenDropped",p[0])))}catch(e){status.textContent=String(e)}finally{dropCheck=false}
+ try{const p=await call<string[]|null>("TakeDrop");if(!p?.length)return;if(p.length!==1){notify("warning","一次仅支持拖入一个文件或文件夹");return}if(busy||dialogs.isOpen()||el<HTMLDialogElement>("preview").open||el<HTMLDialogElement>("config").open||!el("manualDialog").hidden||el<HTMLDialogElement>("editorDialog").open||el<HTMLDialogElement>("ojAccountDialog").open||el<HTMLDialogElement>("kitDialog").open){notify("warning","请结束当前操作后重新拖入");return}await navigate(async()=>select(await call<Nav>("OpenDropped",p[0])))}catch(e){reportError(e)}finally{dropCheck=false}
 },300);
 btn("observe").onclick=async()=>{
  if(busy||observing||!source||!loaded)return;
- busy=true;updateControls();el("observerState").textContent="正在启动 Observer，检查当前源码与样例…";try{await save();await call("Observe",compiler.value.trim(),revision,selected);observing=true;el("observerState").textContent="Observer 正在运行；关闭观察窗口后清理会话。"}catch(e){el("observerState").textContent=String(e)}finally{busy=false;updateControls()}
+ busy=true;updateControls();el("observerState").textContent="正在启动 Observer，检查当前源码与样例…";try{await save();await call("Observe",compiler.value.trim(),revision,selected);observing=true;el("observerState").textContent="Observer 正在运行；关闭观察窗口后清理会话。"}catch(e){el("observerState").textContent="";reportError(e,"Observer 启动或运行失败")}finally{busy=false;updateControls()}
 };
 setInterval(async()=>{
  if(!observing||observerPolling)return;observerPolling=true;
- try{const s=await call<string>("ObservationState");if(s!=="running"){observing=false;el("observerState").textContent=s==="closed"?"观察窗口已关闭，会话已清理。":s;updateControls()}}catch(e){el("observerState").textContent=String(e)}finally{observerPolling=false}
+ try{const s=await call<string>("ObservationState");if(s!=="running"){observing=false;el("observerState").textContent=s==="closed"?"观察窗口已关闭，会话已清理。":s;updateControls()}}catch(e){el("observerState").textContent="";reportError(e,"Observer 启动或运行失败")}finally{observerPolling=false}
 },1000);
 function showObserver(o:ObserverInfo){el("observerConfigStatus").textContent=o.error?"不可用："+o.error:o.version||"不可用"}
 const preview=el<HTMLDialogElement>("preview"),config=el<HTMLDialogElement>("config");
 // Only traverse currently expanded branches; cached collapsed directories are not online refresh targets.
 const ojAccount=installOJAccount(call,el<HTMLDialogElement>("ojAccountDialog"),()=>{void syncOJVisibility()});const kitSwitch=installKitSwitch(call);
 const ojImport=installOJImport<Nav>(call);
-const ojStatus=installOJStatus(call,()=>workbench.paths(),()=>source?.path??"",()=>workbench.draw(),message=>{status.textContent=message;if(preview.open&&!el("ojSubmitArea").hidden&&message.startsWith("提交 #"))el("ojSubmitNotice").textContent=message},()=>!busy&&!config.open);
-const ojSubmit=installOJSubmit(call,preview,message=>{status.textContent=message},ojStatus.poll);
+const ojStatus=installOJStatus(call,()=>workbench.paths(),()=>source?.path??"",()=>workbench.draw(),(message,kind)=>{if(kind==="error")reportError(message,"评测刷新失败");else notify(kind,message);if(preview.open&&!el("ojSubmitArea").hidden&&message.startsWith("提交 #"))el("ojSubmitNotice").textContent=message},()=>!busy&&!config.open);
+const ojSubmit=installOJSubmit(call,preview,(message,kind)=>{notify(kind,message)},ojStatus.poll);
 const documentReader=installDocument(call);
 const workbench=installWorkbench(call,path=>{if(path!==source?.path)void navigate(async()=>select(await call<Nav>("Select",path)))},()=>{void syncOJWorkspace();if(workbench.active())void ojAccount.enter()},()=>source?.path??"",ojStatus.mark,()=>busy);
 let workspaceEpoch=0;
@@ -299,7 +303,7 @@ const editorDialog=el<HTMLDialogElement>("editorDialog");
 let editorChoices:EditorOption[]=[];let editorEpoch=0;
 function editorLabel(){return editorPath==="@system"?"系统默认编辑器":editorChoices.find(e=>e.path===editorPath)?.name??editorPath.split(/[\\/]/).at(-1)?.replace(/\.(exe|app)$/i,"")??""}
 function updateEditorLabel(){btn("openEditor").querySelector(".control-label")!.textContent="打开编辑器";btn("openEditor").title=editorPath?"打开 "+editorLabel():"打开编辑器";btn("settingsEditor").textContent=editorPath?editorLabel():"自动检测"}
-async function launchEditor(path:string){try{await call("OpenEditor",path);editorPath=path;updateEditorLabel();await storeConfig();status.textContent="";return true}catch(e){status.textContent=String(e);return false}}
+async function launchEditor(path:string){try{await call("OpenEditor",path);editorPath=path;updateEditorLabel();await storeConfig();status.textContent="";return true}catch(e){reportError(e);return false}}
 async function editorMenu(openAfter:boolean){
  if(busy||(openAfter&&!source)||editorDialog.open)return;
  const epoch=++editorEpoch;editorDialog.showModal();const choices=el("editorChoices"),hint=el("editorHint");choices.replaceChildren();hint.textContent="正在检测本机代码编辑器…";
@@ -315,14 +319,16 @@ async function editorMenu(openAfter:boolean){
 }
 btn("openEditor").onclick=async()=>{if(!editorPath){await editorMenu(true);return}if(!await launchEditor(editorPath))await editorMenu(true)};
 btn("settingsEditor").onclick=()=>void editorMenu(false);
-btn("reveal").onclick=async()=>{try{if(menuEntry?.directory)await call("RevealFolder",menuEntry.path);else await call("Reveal")}catch(e){status.textContent=String(e)}};
-async function openSubmission(online:boolean){if(busy)return;busy=true;updateControls();try{prepared=await call<Submission>("Prepare",compiler.value.trim());el<HTMLTextAreaElement>("sourcePreview").value=prepared.text;el("verify").textContent=prepared.verified&&!dirty?"当前代码已通过全部样例比较。":"当前代码尚未通过全部样例验证，仍可继续。";el("previewTitle").textContent=online?"提交代码":"查看提交源码";el<HTMLDetailsElement>("sourcePreviewDetails").open=!online;btn("copyConfirm").hidden=online;btn("closePreview").textContent=online?"取消":"关闭";preview.classList.toggle("online-submit",online);preview.showModal();void ojSubmit.open(compiler.value.trim(),prepared.digest,online,source&&language(source)==="cpp"?"C++":"C")}catch(e){status.textContent=String(e)}finally{busy=false;updateControls()}}
-btn("previewSource").onclick=()=>void openSubmission(false);btn("copy").onclick=async()=>{if(busy||!source)return;busy=true;updateControls();try{const p=await call<Submission>("Prepare",compiler.value.trim());await call("CopyPrepared",compiler.value.trim(),p.digest);status.textContent=p.verified&&!dirty?"已复制代码":"已复制代码；当前代码尚未通过全部样例验证"}catch(e){status.textContent=String(e)}finally{busy=false;updateControls()}};btn("ojSubmitBtn").onclick=async()=>{if(busy||!source)return;const path=source.path;if(!await ojAccount.requireLogin()||busy||source?.path!==path||!workbench.active())return;void openSubmission(true)};
+btn("reveal").onclick=async()=>{try{if(menuEntry?.directory)await call("RevealFolder",menuEntry.path);else await call("Reveal")}catch(e){reportError(e)}};
+async function openSubmission(online:boolean){if(busy)return;busy=true;updateControls();try{prepared=await call<Submission>("Prepare",compiler.value.trim());el<HTMLTextAreaElement>("sourcePreview").value=prepared.text;el("verify").textContent=prepared.verified&&!dirty?"当前代码已通过全部样例比较。":"当前代码尚未通过全部样例验证，仍可继续。";el("previewTitle").textContent=online?"提交代码":"查看提交源码";el<HTMLDetailsElement>("sourcePreviewDetails").open=!online;btn("copyConfirm").hidden=online;btn("closePreview").textContent=online?"取消":"关闭";preview.classList.toggle("online-submit",online);preview.showModal();void ojSubmit.open(compiler.value.trim(),prepared.digest,online,source&&language(source)==="cpp"?"C++":"C")}catch(e){reportError(e)}finally{busy=false;updateControls()}}
+btn("previewSource").onclick=()=>void openSubmission(false);btn("copy").onclick=async()=>{if(busy||!source)return;busy=true;updateControls();try{const p=await call<Submission>("Prepare",compiler.value.trim());await call("CopyPrepared",compiler.value.trim(),p.digest);p.verified&&!dirty?notify("success","已复制代码"):notify("warning","已复制代码","当前代码尚未通过全部样例验证。")}catch(e){reportError(e)}finally{busy=false;updateControls()}};btn("ojSubmitBtn").onclick=async()=>{if(busy||!source)return;const path=source.path;if(!await ojAccount.requireLogin()||busy||source?.path!==path||!workbench.active())return;void openSubmission(true)};
 btn("closePreview").onclick=()=>{prepared=undefined;preview.close()};
 preview.onclose=()=>{prepared=undefined};
-btn("copyConfirm").onclick=async()=>{if(!prepared)return;btn("copyConfirm").disabled=true;try{await call("CopyPrepared",compiler.value.trim(),prepared.digest);preview.close();status.textContent="已复制当前提交源码"}catch(e){preview.close();status.textContent=String(e)}finally{btn("copyConfirm").disabled=false}};
+btn("copyConfirm").onclick=async()=>{if(!prepared)return;btn("copyConfirm").disabled=true;try{await call("CopyPrepared",compiler.value.trim(),prepared.digest);preview.close();notify("success","已复制当前提交源码")}catch(e){preview.close();reportError(e)}finally{btn("copyConfirm").disabled=false}};
 function showKit(k:KitStatus){el("kitStatus").textContent=k.error?"不可用："+k.error:k.version}
 btn("settings").onclick=()=>{el<HTMLInputElement>("cc").value=compilerByLanguage.c;el<HTMLInputElement>("cxx").value=compilerByLanguage.cpp;config.showModal();el("configNotice").hidden=true;void ojAccount.status(true).then(syncOJVisibility);void call<ObserverInfo>("ObserverStatus").then(showObserver).catch(e=>{el("observerConfigStatus").textContent=String(e)});void call<KitStatus>("KitStatus").then(showKit).catch(e=>{el("kitStatus").textContent=String(e)})};
+btn("aboutRepo").onclick=()=>void call("OpenProjectLink","companion",false).catch(e=>{el("configNotice").textContent=String(e);el("configNotice").hidden=false});
+btn("aboutIssues").onclick=()=>void call("OpenProjectLink","companion",true).catch(e=>{el("configNotice").textContent=String(e);el("configNotice").hidden=false});
 btn("closeConfig").onclick=async()=>{await savePreferences();if(el("configNotice").hidden)config.close()};
 let lastAccountKey="";async function syncOJVisibility(){try{const a=await call<Parameters<typeof ojAccount.set>[0]>("OJAccountStatus");ojAccount.set(a);const key=a.available?(a.id??"")+":"+(a.state??""):"unavailable";if(key!==lastAccountKey){lastAccountKey=key;ojStatus.clear()}workbench.availability(a.available)}catch{ojStatus.clear();workbench.availability(false)}await syncOJWorkspace();updateControls()}
 config.addEventListener("close",()=>{void syncOJVisibility()});
@@ -333,10 +339,10 @@ btn("ojRefreshMaterials").onclick=()=>{
  void navigate(async()=>{
   if(!await dialogs.confirm("从 Accoding 重新获取当前比赛已导入的题面和样例。变化的资料将先备份，再以在线版本替换；源码不变。","更新"))return;
   if(!await ojAccount.requireLogin())return;
-  status.textContent="正在更新比赛题面与样例…";
+  notify("progress","正在更新比赛题面与样例…");
   const r=await call<{updated:string[];unchanged:string[];skipped:string[];failed:string[];backups:string[];missing:number}>("OJRefreshMaterials",paths);
   if(source&&paths.includes(source.path)){last=undefined;prepared=undefined;await reload();await documentReader.refresh(source.path)}
-  status.textContent="更新 "+r.updated.length+" 题，未变化 "+r.unchanged.length+" 题"+(r.missing?"；另有 "+r.missing+" 道在线题目尚未导入":"")+(r.skipped.length?"；保留 "+r.skipped.length+" 项："+r.skipped.join("；"):"")+(r.failed.length?"；失败 "+r.failed.length+" 项："+r.failed.join("；"):"")+(r.backups.length?"；原资料已备份至各题 .companion/refresh-backups":"")+"。";
+  notify(r.missing||r.skipped.length||r.failed.length?"warning":"success","更新 "+r.updated.length+" 题，未变化 "+r.unchanged.length+" 题",(r.missing?"另有 "+r.missing+" 道在线题目尚未导入。":"")+(r.skipped.length?"保留 "+r.skipped.length+" 项。":"")+(r.failed.length?"失败 "+r.failed.length+" 项。":"")+(r.backups.length?"原资料已备份至各题 .companion/refresh-backups。":""),[...r.skipped,...r.failed].join("\n"));
  });
 };
 btn("ojRefreshCurrent").onclick=()=>{if(source)void refreshOJ([source.path])};
@@ -345,18 +351,18 @@ let preferenceFlight:Promise<void>=Promise.resolve();function savePreferences(){
 compiler.onchange=()=>void storeConfig();
 btn("reload").onclick=()=>void navigate(async()=>{markStale();if(source&&seenMissing.has(source.path))await call("Invalidate",source.path);await reload();if(source&&seenMissing.has(source.path)&&revision!=="missing"){if(!await dialogs.confirm("此路径曾消失，是否继续使用旧样例？")){loaded=false;return}seenMissing.delete(source.path)}await showOrphans()});
 btn("add").onclick=()=>{cases.push({input:"",expected:null});selected=cases.length-1;changes();renderCases()};
-btn("remove").onclick=async()=>{if(busy||dialogs.isOpen())return;busy=true;updateControls();try{if(!await dialogs.confirm("删除当前样例？修改将自动保存。","删除"))return;cases.splice(selected,1);selected=Math.max(0,Math.min(selected,cases.length-1));changes()}catch(e){status.textContent=String(e)}finally{busy=false;renderCases();if(dirty)queueSave()}};
+btn("remove").onclick=async()=>{if(busy||dialogs.isOpen())return;busy=true;updateControls();try{if(!await dialogs.confirm("删除当前样例？修改将自动保存。","删除"))return;cases.splice(selected,1);selected=Math.max(0,Math.min(selected,cases.length-1));changes()}catch(e){reportError(e)}finally{busy=false;renderCases();if(dirty)queueSave()}};
 input.oninput=()=>{if(cases[selected]){cases[selected].input=input.value;changes()}};
 expected.oninput=()=>{if(cases[selected]){cases[selected].expected=expected.value;changes()}};
 compare.onchange=()=>{if(cases[selected]){cases[selected].expected=compare.checked?expected.value:null;changes();renderCases()}};
 compiler.oninput=()=>{if(source)compilerByLanguage[language(source)]=compiler.value;markStale()};
-btn("save").onclick=async()=>{busy=true;updateControls();try{await save()}catch(e){status.textContent=String(e)}finally{busy=false;renderCases()}};
+btn("save").onclick=async()=>{busy=true;updateControls();try{await save()}catch(e){reportError(e)}finally{busy=false;renderCases()}};
 btn("run").onclick=()=>void run(false);btn("all").onclick=()=>void run(true);
-btn("cancel").onclick=async()=>{btn("cancel").disabled=true;try{await call("Cancel")}catch(e){status.textContent=String(e)}};
+btn("cancel").onclick=async()=>{btn("cancel").disabled=true;try{await call("Cancel")}catch(e){reportError(e)}};
 window.addEventListener("focus",async()=>{if(last&&!busy&&!dirty){const id=last.runId;try{if(!(await call<boolean>("IsCurrent",compiler.value.trim()))&&last?.runId===id)markStale()}catch{markStale()}}});
 document.addEventListener("keydown",e=>{if((e.ctrlKey||e.metaKey)&&e.key==="Enter"&&!busy&&!dialogs.isOpen()&&source&&!preview.open&&!config.open&&!editorDialog.open&&!el<HTMLDialogElement>("ojAccountDialog").open&&!el<HTMLDialogElement>("kitDialog").open&&!manual.isOpen()&&!documentReader.isOpen()&&!(el<HTMLDialogElement>("ojDetailDialog").open)){e.preventDefault();void run(true)}if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==="h"&&!dialogs.isOpen()&&!preview.open&&!config.open&&!editorDialog.open&&!el<HTMLDialogElement>("ojAccountDialog").open&&!el<HTMLDialogElement>("kitDialog").open&&!documentReader.isOpen()&&!el<HTMLDialogElement>("ojDetailDialog").open&&!busy){e.preventDefault();if(manual.isOpen())manual.close();else void manual.open()}});
 window.addEventListener("beforeunload",e=>{if(dirty||saveFlight){e.preventDefault();e.returnValue=""}});
-async function boot(){try{const path="/wails/runtime.js";runtime=await import(path) as Runtime;if(typeof runtime.Call?.ByName!=="function")throw Error("运行时不可用");el("appVersion").textContent="v"+await call<string>("Version");const cfg=await call<Settings>("Config");compilerByLanguage.c=cfg.c;compilerByLanguage.cpp=cfg.cpp;editorPath=cfg.editor;updateEditorLabel();status.textContent="";updateControls();await select(await call<Nav>("Initial"));const warning=await call<string>("ConfigWarning");if(warning)status.textContent="配置读取失败："+warning;void call("OJCheckAdapter").then(syncOJVisibility).catch(()=>{})}catch(e){runtime=undefined;status.textContent="无法连接本地应用："+String(e);updateControls()}}
+async function boot(){try{const path="/wails/runtime.js";runtime=await import(path) as Runtime;if(typeof runtime.Call?.ByName!=="function")throw Error("运行时不可用");el("appVersion").textContent="v"+await call<string>("Version");const cfg=await call<Settings>("Config");compilerByLanguage.c=cfg.c;compilerByLanguage.cpp=cfg.cpp;editorPath=cfg.editor;updateEditorLabel();status.textContent="";updateControls();await select(await call<Nav>("Initial"));const warning=await call<string>("ConfigWarning");if(warning)notify("warning","配置读取失败","请检查设置。",warning);void call("OJCheckAdapter").then(syncOJVisibility).catch(()=>{})}catch(e){runtime=undefined;reportError(e,"无法连接本地应用");updateControls()}}
 void boot();
 
 const caseGrip=el("caseGrip"),workArea=el("work");let inputShare=0.34;
