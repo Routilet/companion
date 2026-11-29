@@ -42,12 +42,22 @@ const language=(s:Source)=>/\.c$/i.test(s.name)?"c":"cpp";
 const status=el("status"),result=el("result"),stale=el("stale");
 const noticeObserver=new MutationObserver(()=>{el("observerState").hidden=!el("observerState").textContent;status.hidden=!status.textContent});noticeObserver.observe(el("observerState"),{childList:true,characterData:true,subtree:true});noticeObserver.observe(status,{childList:true,characterData:true,subtree:true});
 let errorDetail="";
-function reportError(title:string,e:unknown){
+function reportError(title:string,e:unknown,kind:"error"|"warning"="error"){
  errorDetail=e instanceof Error?e.message:String(e);btn("copyError").textContent="复制详情";
  el("operationErrorTitle").textContent=title;
+ const panel=el("operationError"),hint=el("operationErrorHint");
+ panel.dataset.kind=kind;
+ let guidance="";
+ if(/(编译器|compiler|gcc|clang)/i.test(errorDetail)&&/(未找到|not found|找不到|无法|不可用|不存在)/i.test(errorDetail))guidance="检查 C/C++ 编译器设置，确认已安装可用的编译器。";
+ else if(/Observer.*(未安装|不可用|未启用)/i.test(errorDetail))guidance="在 Routilet 安装或启用 Observer 后重试。";
+ else if(/ROUTILET_TEMP|ASCII TEMP/i.test(errorDetail))guidance="无法创建兼容临时目录。请联系维护者或指定可写的英文路径。";
+ else if(/样例.*(冲突|变化)/.test(errorDetail))guidance="请保留当前编辑内容，检查是否有其他窗口修改样例。";
+ hint.textContent=guidance;hint.hidden=!guidance;
+ btn("errorSettings").hidden=!guidance.startsWith("检查 C/C++");
  el("operationErrorText").textContent=errorDetail;
  el("operationError").hidden=false;
 }
+btn("errorSettings").onclick=()=>btn("settings").click();
 btn("closeError").onclick=()=>{el("operationError").hidden=true};
 btn("copyError").onclick=async()=>{try{await call("CopyErrorDetail",errorDetail);btn("copyError").textContent="已复制"}catch(e){el("operationErrorText").textContent=errorDetail+"\n复制失败："+String(e)}};
 for(const [id,project] of [["projectLink","companion"],["issuesLink","companion/issues"],["kitProjectLink","c-exam-kit"]])btn(id).onclick=()=>void call("OpenProject",project).catch(e=>reportError("无法打开项目地址",e));
@@ -177,7 +187,7 @@ async function navigate(action:()=>Promise<void>){
  if(manual.isOpen())manual.close();
  busy=true;updateControls();drawTree();try{await save();navEpoch++;await action();await storeConfig()}catch(e){reportError("操作失败",e)}finally{busy=false;updateControls();drawTree();void refreshTree(true)}
 }
-async function save(){clearTimeout(saveTimer);if(saveFlight)await saveFlight;if(!dirty)return;if(!loaded)throw Error("样例未加载，无法保存");const generation=editGeneration,path=source?.path,rev=revision,data=cases.map(c=>({...c}));saveError="";const task=(async()=>{try{const set=await call<CaseSet>("SaveCases",data,rev);if(source?.path!==path)throw Error("保存目标已变化");revision=set.revision;if(generation===editGeneration)dirty=false;else queueSave();saveError=""}catch(e){saveError=String(e);throw e}})();saveFlight=task;updateControls();try{await task}finally{if(saveFlight===task)saveFlight=undefined;updateControls()}}
+async function save(){clearTimeout(saveTimer);if(saveFlight)await saveFlight;if(!dirty)return;if(!loaded)throw Error("样例未加载，无法保存");const generation=editGeneration,path=source?.path,rev=revision,data=cases.map(c=>({...c}));saveError="";const task=(async()=>{try{const set=await call<CaseSet>("SaveCases",data,rev);if(source?.path!==path)throw Error("保存目标已变化");revision=set.revision;if(generation===editGeneration)dirty=false;else queueSave();saveError=""}catch(e){saveError=String(e);reportError("样例保存失败",e);throw e}})();saveFlight=task;updateControls();try{await task}finally{if(saveFlight===task)saveFlight=undefined;updateControls()}}
 function uiIcon(name:string){const svg=document.createElementNS("http://www.w3.org/2000/svg","svg");svg.setAttribute("class","ui-icon");svg.setAttribute("aria-hidden","true");const use=document.createElementNS("http://www.w3.org/2000/svg","use");use.setAttribute("href","#routilet-icon-"+name);svg.append(use);return svg}
 function node(tag:string,text:string,cls=""){const n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n;}
 function output(title:string,text:string){const d=node("div","","output-block");if(title)d.append(node("h3",title));d.append(node("pre",text||"（空输出）"));return d}
@@ -242,7 +252,7 @@ function openFileMenu(anchor:HTMLElement,entry:Entry){if(!fileMenu.hidden){close
 document.addEventListener("pointerdown",e=>{if(!fileMenu.hidden&&!fileMenu.contains(e.target as Node)&&!menuAnchor?.contains(e.target as Node))closeFileMenu();for(const d of Array.from(document.querySelectorAll<HTMLDetailsElement>("details.menu[open]")))if(!d.contains(e.target as Node))d.open=false});
 document.addEventListener("keydown",e=>{if(e.key==="Escape"&&!fileMenu.hidden){const a=menuAnchor;closeFileMenu();a?.focus()}if(e.key==="Escape")for(const d of Array.from(document.querySelectorAll<HTMLDetailsElement>("details.menu[open]")))d.open=false});
 fileMenu.addEventListener("click",()=>closeFileMenu());
-async function manageKit(path:string,group:string[]=[]){if(busy)return;busy=true;updateControls();try{await save();const r=await kitSwitch.run(path,group);if(r){if(source&&r.changed.includes(source.path)){last=undefined;prepared=undefined;renderCases();renderResult()}status.textContent="已切换 "+r.changed.length+" 个文件"+(r.failed.length?"；失败："+r.failed.join("；"):"")}}catch(e){reportError("操作失败",e)}finally{busy=false;updateControls()}}
+async function manageKit(path:string,group:string[]=[]){if(busy)return;busy=true;updateControls();try{await save();const r=await kitSwitch.run(path,group);if(r){if(source&&r.changed.includes(source.path)){last=undefined;prepared=undefined;renderCases();renderResult()}status.textContent="已切换 "+r.changed.length+" 个文件";if(r.failed.length)reportError("部分资源切换失败",r.failed.join("\n"),"warning")}}catch(e){reportError("操作失败",e)}finally{busy=false;updateControls()}}
 btn("kitCurrent").onclick=()=>{if(source)void manageKit(source.path)};btn("kitRoot").onclick=()=>void manageKit(root);btn("kitContest").onclick=()=>void manageKit("",workbench.groupPaths());btn("kitFileMenu").onclick=()=>{if(menuEntry)void manageKit(menuEntry.path)};
 for(const d of Array.from(document.querySelectorAll<HTMLDetailsElement>("details.menu"))){
  d.addEventListener("click",e=>{if((e.target as HTMLElement).closest("button"))d.open=false});
@@ -261,12 +271,12 @@ async function run(all:boolean){
  if(busy||!source||!loaded)return;
  busy=true;updateControls();renderCases();drawTree();
  try{await save();await storeConfig();runningTest=true;updateControls();el("progress").hidden=false;el("batchSummary").textContent="正在编译与运行…";status.textContent="";const r=await call<Result>("RunBatch",compiler.value.trim(),revision,all?-1:selected);show(r)}
- catch(e){reportError("操作失败",e)}finally{runningTest=false;el("progress").hidden=true;busy=false;renderCases();drawTree()}
+ catch(e){reportError("无法运行样例",e)}finally{runningTest=false;el("progress").hidden=true;busy=false;renderCases();drawTree()}
 }
 btn("open").onclick=()=>void navigate(async()=>select(await call<Nav>("ChooseSource")));
 btn("openFolder").onclick=()=>void navigate(async()=>select(await call<Nav>("ChooseFolder")));
 btn("refreshTree").onclick=()=>void refreshTree(true);
-btn("ojImport").onclick=()=>{void navigate(async()=>{if(!await ojAccount.requireLogin())return;const r=await ojImport.run(source?.path??"",root);if(!r)return;await select(r.nav);await syncOJWorkspace();status.textContent=`导入完成 ${r.completed.length} 题，跳过 ${r.skipped.length} 题，失败 ${r.failed.length} 题。`+(r.failed.length?" "+r.failed.join("；"):"");const warning=await call<string>("KitCreationWarning");if(warning)status.textContent+="；新建 C 文件未接入 Exam Kit："+warning})};
+btn("ojImport").onclick=()=>{void navigate(async()=>{if(!await ojAccount.requireLogin())return;const r=await ojImport.run(source?.path??"",root);if(!r)return;await select(r.nav);await syncOJWorkspace();status.textContent=`导入完成 ${r.completed.length} 题，跳过 ${r.skipped.length} 题，失败 ${r.failed.length} 题。`;if(r.failed.length)reportError("部分题目导入失败",r.failed.join("\n"),"warning");const warning=await call<string>("KitCreationWarning");if(warning)status.textContent+="；新建 C 文件未接入 Exam Kit："+warning})};
 btn("ojOpenOriginal").onclick=async()=>{const path=source?.path;if(!path||busy)return;try{await call("OJOpenOriginal",path)}catch(e){reportError("操作失败",e)}};
 btn("ojUnbind").onclick=async()=>{const path=source?.path;if(!path||busy||!await dialogs.confirm("取消题目关联？代码和样例不会改变。","取消关联")||source?.path!==path)return;busy=true;updateControls();try{await call("OJUnbind",path);await syncOJWorkspace();status.textContent="已取消题目关联，代码和样例已保留。"}catch(e){reportError("操作失败",e)}finally{busy=false;updateControls()}};
 function newFile(dir=root){return navigate(async()=>{const target=await dialogs.create(dir,()=>call<string>("ChooseCreateDirectory"));if(target){await select(await call<Nav>("Create",target.dir,target.name));if(/\.c$/i.test(target.name)){const warning=await call<string>("KitCreationWarning");if(warning)status.textContent="已创建普通 C 文件；Exam Kit 未接入："+warning}}})}

@@ -294,12 +294,13 @@ test('recent contests are the default import surface; link entry is optional',as
  await p.locator('#ojImportPreview button[value=cancel]').click();
  await p.locator('#ojImport').click();await p.locator('#ojImportMode').click();assert.equal(await p.locator('#ojImportURL').isVisible(),true);await p.locator('#ojImportURL').fill('https://accoding.buaa.edu.cn/problemset/42');assert.equal(await p.locator('#ojImportConfirm').isEnabled(),true);await p.locator('#ojImportDialog button[value=cancel]').click();
 });
-test('51 contest problems fit a compact matrix, no repeated unsubmitted label, selection stays visible',async t=>{
+test('51 titled contest problems scroll; no repeated unsubmitted label',async t=>{
  const p=await setup(t);await p.setViewportSize({width:1040,height:720});await p.evaluate(()=>{fixture.ojAvailable=true;fixture.ojBinding={title:'很长的题目标题',label:'A',target:{kind:'contest',contestId:'1359',problemId:'1'}};fixture.ojItems=Array.from({length:51},(_,i)=>{const label=i<26?String.fromCharCode(65+i):'A'+String.fromCharCode(65+i-26);const path='/work/'+label+'.c';return {path,directory:'/work',group:'复习赛',binding:{title:'题目 '+label,label,contestTitle:'R-2026级C语言程序设计期末复习赛',target:{kind:'contest',contestId:'1359',problemId:String(i+1)}}}});fixture.ojJudges=Object.fromEntries(fixture.ojItems.map(x=>[x.path,{status:{accepted:false},checked:'2026-11-27T00:00:00Z'}]));fixture.cases=[{input:'1',expected:'2'}]});
  await p.locator('#settings').click();await p.waitForFunction(()=>document.querySelector('#adapterConfigStatus').textContent==='可用');await p.locator('#closeConfig').click();await p.locator('#ojMode').click();await p.waitForFunction(()=>document.querySelectorAll('.oj-problem').length===51&&!document.querySelector('#ojBinding').hidden);
  assert.equal(await p.locator('#ojTree').getByText('未提交',{exact:true}).count(),0);assert.equal(await p.locator('#path').isVisible(),false);
  const layout=await p.evaluate(()=>{const tree=document.querySelector('#ojTree'),first=tree.firstElementChild,last=tree.lastElementChild;return {height:tree.clientHeight,content:tree.scrollHeight,first:first.getBoundingClientRect().top,last:last.getBoundingClientRect().bottom,top:tree.getBoundingClientRect().top,bottom:tree.getBoundingClientRect().bottom}});
  assert.ok(layout.content>layout.height,JSON.stringify(layout));assert.match(await p.locator('.oj-problem').first().textContent(),/A · 题目 A/);assert.equal(await p.locator('#ojTree').evaluate(e=>e.classList.contains('oj-matrix')),false);
+ await p.evaluate(()=>{fixture.ojItems[0].binding.contestOrder=2;fixture.ojItems[1].binding.contestOrder=1});await p.locator('#filesMode').click();await p.locator('#ojMode').click();await p.waitForFunction(()=>document.querySelector('.oj-problem')?.textContent.includes('B · 题目 B'));
 });
 
 test('import preview and apply show indeterminate progress, block dismissal, and recover after failure',async t=>{
