@@ -164,7 +164,8 @@ func PrepareObservation(path,compiler,revision string,selection int,info Observe
  if selection<0||selection>=len(cs.Cases){return Observation{},errors.New("请选择一组测试数据")}
  cc,e:=compilerFor(compiler,false);if e!=nil{return Observation{},e}
  obs,e:=observationSource(s,raw,p);if e!=nil{return Observation{},e}
- dir,e:=tooltemp.Mkdir("companion-observe-");if e!=nil{return Observation{},e}
+ probeCtx,cancel:=context.WithTimeout(context.Background(),40*time.Second);defer cancel()
+ dir,e:=tooltemp.MkdirForCompiler(probeCtx,"companion-observe-",cc,s.Directory,"c",childEnv(cc));if e!=nil{return Observation{},e}
  success:=false;defer func(){if !success{_ = os.RemoveAll(dir)}}()
  write:=func(name string,b []byte)error{return os.WriteFile(filepath.Join(dir,name),b,0600)}
  session:=observerSession{SchemaVersion:1,Backend:info.Backend,SourcePath:"source.c",WorkDir:s.Directory,Compiler:cc,CompilerArgs:[]string{"-lm"},StdinFile:"stdin.txt",Comparison:"trim-line-end"}

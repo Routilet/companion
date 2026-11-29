@@ -213,7 +213,8 @@ func batchProgress(ctx context.Context,path,compiler string,cs CaseSet,selection
  total:=len(cs.Cases);if selection>=0{total=1}
  report:=func(phase string,completed int){if progress!=nil{progress(Progress{phase,completed,total,result.RunID})}}
  report("compiling",0)
- dir,e:=tooltemp.Mkdir("companion-run-");if e!=nil{return result,e}
+ lang:="c";if isCPP(s.Path){lang="c++"}
+ dir,e:=tooltemp.MkdirForCompiler(ctx,"companion-run-",cc,s.Directory,lang,childEnv(cc));if e!=nil{return result,e}
  defer func(){if e:=os.RemoveAll(dir);e!=nil&&err==nil{err=fmt.Errorf("清理临时目录失败: %w",e)}}()
  snapshot:=filepath.Join(dir,"source"+strings.ToLower(filepath.Ext(s.Path)));program:=filepath.Join(dir,"program")
  if runtime.GOOS=="windows"{program+=".exe"}

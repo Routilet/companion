@@ -42,7 +42,7 @@ let editorPath="",prepared:Submission|undefined,runningTest=false,dropCheck=fals
 const language=(s:Source)=>/\.c$/i.test(s.name)?"c":"cpp";
 const status=el("status"),result=el("result"),stale=el("stale");
 const notify=installMessages(status,el("messages"),value=>call("CopyDiagnostic",value));
-function reportError(e:unknown,title="操作失败"){const detail=String(e);const compiler=/未找到 C\/C\+\+ 编译器|compiler.*not found/i.test(detail);const temp=detail.includes("ROUTILET_TEMP");notify("error",compiler?"未找到编译器":temp?"工具链临时目录不可用":title,compiler?"请安装 GCC/Clang 或在设置中指定编译器。":temp?"请将 ROUTILET_TEMP 设置为当前用户可写的纯英文绝对目录，然后重启应用。":"请检查当前文件、设置或网络状态后重试；具体原因见详情。",detail,compiler?{label:"打开设置",run:()=>btn("settings").click()}:undefined)}
+function reportError(e:unknown,title="操作失败"){const detail=String(e);const compiler=/未找到 C\/C\+\+ 编译器|compiler.*not found/i.test(detail);const temp=detail.includes("ROUTILET_TEMP");notify("error",compiler?"未找到编译器":temp?"工具链临时目录不可用":title,compiler?"请安装 GCC/Clang 或在设置中指定编译器。":temp?"请在 Routilet 设置 → 工具链兼容性中选择目录并检查。其他功能仍可使用。":"请检查当前文件、设置或网络状态后重试；具体原因见详情。",detail,compiler?{label:"打开设置",run:()=>btn("settings").click()}:undefined)}
 const noticeObserver=new MutationObserver(()=>{el("observerState").hidden=!el("observerState").textContent;status.hidden=!status.textContent});noticeObserver.observe(el("observerState"),{childList:true,characterData:true,subtree:true});noticeObserver.observe(status,{childList:true,characterData:true,subtree:true});
 const labels:Record<string,string>={completed:"测试完成",passed:"通过",mismatch:"输出不一致",ran:"已运行（无预期）",compilation_failed:"编译失败",runtime_failed:"运行失败",timeout:"超时",cancelled:"已取消",output_limit:"输出超限"};
 async function call<T>(method:string,...args:unknown[]):Promise<T>{
