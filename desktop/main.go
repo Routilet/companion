@@ -58,6 +58,8 @@ func(d *Desktop) installedKit()(string,func(),error){
  if d.kitPackage!=""&&d.managerPath==""{return d.kitPackage,func(){},nil}
  return localrun.ResolveSessionKit(d.managerPath)
 }
+func(d *Desktop) OpenProject(project string)error{return localrun.OpenProject(project)}
+func(d *Desktop) CopyErrorDetail(detail string)error{if !d.native.Clipboard.SetText(detail){return errors.New("无法写入剪贴板")};return nil}
 func(d *Desktop) KitCreationWarning()string{d.mu.Lock();defer d.mu.Unlock();return d.kitError}
 func(d *Desktop) KitStatus()localrun.KitStatus{
  d.mu.Lock();defer d.mu.Unlock()
