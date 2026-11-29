@@ -93,8 +93,8 @@ jobs:
           set -euo pipefail
           go mod tidy
           git diff --exit-code -- go.mod go.sum
-          go test -mod=readonly -v ./internal/localrun ./cmd/companion
-          go vet -mod=readonly ./internal/localrun ./cmd/companion
+          go test -mod=readonly -v ./internal/localrun ./internal/tooltemp ./cmd/companion
+          go vet -mod=readonly ./internal/localrun ./internal/tooltemp ./cmd/companion
       - name: Native application icons
         shell: bash
         run: |
