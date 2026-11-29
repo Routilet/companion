@@ -231,8 +231,8 @@ jobs:
           fi
   publish:
     needs: [package, installed, frontend, managed-adapter]
-    # Authorized 0.2.1-beta.2 next release; other versions require their existing authorization.
-    if: github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && (needs.package.outputs.version == '0.1.0' || needs.package.outputs.version == '0.2.0-beta.1' || needs.package.outputs.version == '0.2.0-beta.2' || needs.package.outputs.version == '0.2.0' || needs.package.outputs.version == '0.2.1-beta.1' || needs.package.outputs.version == '0.2.1-beta.2')))
+    # Authorized 0.2.1 stable release; other versions require their existing authorization.
+    if: github.ref == 'refs/heads/main' && ((github.event_name == 'workflow_dispatch' && inputs.publish) || (github.event_name == 'push' && (needs.package.outputs.version == '0.1.0' || needs.package.outputs.version == '0.2.0-beta.1' || needs.package.outputs.version == '0.2.0-beta.2' || needs.package.outputs.version == '0.2.0' || needs.package.outputs.version == '0.2.1-beta.1' || needs.package.outputs.version == '0.2.1-beta.2' || needs.package.outputs.version == '0.2.1')))
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -254,7 +254,7 @@ jobs:
           sha256sum -c SHA256SUMS
           archive="$(find . -maxdepth 1 -name '*.tgz' -print -quit)"
           version="$(tar -xOzf "$archive" package/package.json | jq -er .version)"
-          if [[ "$GITHUB_EVENT_NAME" == push && "$version" != 0.1.0 && "$version" != 0.2.0-beta.1 && "$version" != 0.2.0-beta.2 && "$version" != 0.2.0 && "$version" != 0.2.1-beta.1 && "$version" != 0.2.1-beta.2 ]]; then exit 1; fi
+          if [[ "$GITHUB_EVENT_NAME" == push && "$version" != 0.1.0 && "$version" != 0.2.0-beta.1 && "$version" != 0.2.0-beta.2 && "$version" != 0.2.0 && "$version" != 0.2.1-beta.1 && "$version" != 0.2.1-beta.2 && "$version" != 0.2.1 ]]; then exit 1; fi
           if [[ "$version" == *-* ]]; then tag=next; else tag=latest; fi
           if [[ "$version" == 0.1.0 ]]; then
             for spec in @routilet/routilet@0.1.8 @routilet/accoding-adapter@0.1.0 @routilet/c-exam-kit@0.6.10; do
@@ -266,7 +266,7 @@ jobs:
               test "$found" = true
             done
           fi
-          if [[ "$version" == 0.1.0 || "$version" == 0.2.0 ]]; then
+          if [[ "$version" == 0.1.0 || "$version" == 0.2.0 || "$version" == 0.2.1 ]]; then
             code="$(curl --silent --show-error --output /tmp/companion-version.json --write-out '%{http_code}' "https://registry.npmjs.org/@routilet%2fcompanion/$version")"
             case "$code" in
               200) test "$(npm view @routilet/companion dist-tags.latest --registry=https://registry.npmjs.org/)" = "$version"; echo "Stable version already published; no tag changes."; exit 0 ;;
@@ -288,7 +288,7 @@ jobs:
           fi
           npm publish "$archive" --access public --tag "$tag" --ignore-scripts
           echo "npm accepted @routilet/companion@$version ($tag); registry validation may take several minutes." >> "$GITHUB_STEP_SUMMARY"
-          for attempt in $(seq 1 18); do
+          for attempt in $(seq 1 60); do
             if [[ "$(npm view "@routilet/companion@$version" version --registry=https://registry.npmjs.org/)" == "$version" ]] && [[ "$(npm view @routilet/companion "dist-tags.$tag" --registry=https://registry.npmjs.org/)" == "$version" ]]; then
               echo "Verified @routilet/companion@$version ($tag)" >> "$GITHUB_STEP_SUMMARY"
               exit 0
