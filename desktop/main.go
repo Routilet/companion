@@ -12,6 +12,7 @@ import (
  "strings"
 
  "github.com/Routilet/companion/internal/localrun"
+ "github.com/Routilet/companion/internal/tooltemp"
  "github.com/Routilet/companion/internal/ojadapter"
  "github.com/wailsapp/wails/v3/pkg/application"
  "github.com/wailsapp/wails/v3/pkg/events"
@@ -361,3 +362,9 @@ func main(){
 func(d *Desktop) CopyDiagnostic(text string)error{if !d.native.Clipboard.SetText(text){return errors.New("无法写入系统剪贴板")};return nil}
 
 func(d *Desktop) OpenProjectLink(project string,issues bool)error{return localrun.OpenProjectLink(project,issues)}
+
+func(d *Desktop) CopyAboutDiagnostics()error{
+ d.mu.Lock();c,cpp:=d.settings.C,d.settings.CPP;d.mu.Unlock()
+ summary:=tooltemp.AboutSummary("Companion",buildVersion)+"\n"+localrun.DiagnosticCompilerVersions(c,cpp)
+ return d.CopyDiagnostic(summary)
+}

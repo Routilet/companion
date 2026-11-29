@@ -82,6 +82,7 @@ async function setup(t){
    case 'Rename':
     state.names=state.names.map(n=>n===state.name?args[0]:n);state.name=args[0];return nav();
    case 'CopyPrepared':return;
+   case 'CopyAboutDiagnostics':return;
    case 'SaveCases':if(state.failSave)throw Error('样例版本冲突');state.cases=structuredClone(args[0]);state.revision='saved';return {cases:state.cases,revision:state.revision};
    case 'Observe':if(state.failObserve)throw Error('Observer 尚未安装');state.observing=true;return;
    case 'ObservationState':return state.observing?'running':'closed';
@@ -281,7 +282,7 @@ test('detailed judge table uses actual line structure and concise signal guidanc
 test('ordinary copy remains offline even when OJ is installed',async t=>{
  const p=await setup(t);await p.evaluate(()=>{fixture.ojAvailable=true;fixture.ojBinding={title:'题',label:'A',target:{kind:'problemset',problemId:'5'}}});
  await p.locator('#settings').click();await p.waitForFunction(()=>document.querySelector('#adapterConfigStatus').textContent==='可用');await p.locator('#closeConfig').click();
- await p.locator('#copy').click();await p.waitForFunction(()=>fixture.calls.some(c=>c[0]==='CopyPrepared'));assert.equal(await p.locator('#preview').isVisible(),false);
+ await p.locator('#copy').click();await p.locator('#preview').waitFor();assert.equal(await p.locator('#previewTitle').textContent(),'提交代码预览');assert.equal(await p.evaluate(()=>fixture.calls.filter(c=>c[0]==='CopyPrepared').length),0);await p.locator('#copyConfirm').click();await p.waitForFunction(()=>fixture.calls.some(c=>c[0]==='CopyPrepared'));assert.equal(await p.locator('#preview').isVisible(),false);
  assert.equal(await p.evaluate(()=>fixture.calls.filter(c=>c[0]==='OJSubmissionAvailable').length),0)
 });
 
@@ -395,3 +396,5 @@ test('sidebar occupies full content height and page controls stay in right pane'
 });
 
 test('manual uses a flat list and tag filter with no category navigation',async t=>{const p=await setup(t);await p.locator('#manualBtn').click();await p.waitForFunction(()=>!document.querySelector('#manualSearch').disabled);assert.equal(await p.locator('#manualNav details').count(),0);const before=await p.locator('#manualNav').boundingBox();await p.locator('#manualFilter').click();await p.locator('#manualTags button').first().click();assert.equal(await p.locator('#manualTags button[aria-pressed=true]').count(),1);assert.deepEqual(await p.locator('#manualNav').boundingBox(),before);await p.locator('#manualClearTags').click();assert.equal(await p.locator('#manualTags button[aria-pressed=true]').count(),0);await p.locator('#manualDoneTags').click();assert.equal(await p.locator('#manualTagPopup').isVisible(),false);});
+
+test('about panel shows runtime identity and copies diagnostics only on request',async t=>{const p=await setup(t);await p.locator('#settings').click();await p.locator('#aboutOpen').click();await p.locator('#aboutDialog').waitFor();assert.equal(await p.locator('#appVersion').textContent(),'0.1.0');assert.equal(await p.evaluate(()=>fixture.calls.filter(c=>c[0]==='CopyAboutDiagnostics').length),0);await p.locator('#aboutCopy').click();await p.waitForFunction(()=>fixture.calls.some(c=>c[0]==='CopyAboutDiagnostics'));await p.locator('#aboutClose').click();assert.equal(await p.locator('#config').isVisible(),true);await p.locator('#closeConfig').click()});

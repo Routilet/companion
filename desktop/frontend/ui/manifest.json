@@ -1,14 +1,15 @@
 {
-  "version": "0.3.0",
+  "version": "0.4.0",
   "source": "Routilet/ui",
-  "sourceCommit": "6324f6d075678b449f545e7b975c6d59b9543554",
+  "sourceCommit": "2a9205a67699386fd0109622cadab82bd84cb1bd",
   "algorithm": "git-blob-sha1",
   "files": {
-    "routilet.css": "84c46915d784c1df1ba33abb877a1de1c23ceaac",
+    "routilet.css": "199329639ec6deef3e03df1b9c9b10a4daa60b36",
     "controls.js": "9d69807aed7fb483c3b97935478720318c239219",
     "icons/sprite.svg": "d745b89befc9e20fb5d70a3ff437045e508b003c",
     "icons/LICENSE": "325e8ff0aae2dde3134c1ceed780a11d7bd8f544",
     "icons/semantics.json": "cb5e6030f7ee155cb3e16abcd4196c41cbc02d89",
-    "brand/companion.svg": "7439d8c4f59ae0dd8a869c0e359377bd02de42a9"
+    "brand/companion.svg": "7439d8c4f59ae0dd8a869c0e359377bd02de42a9",
+    "brand/c-exam-kit.svg": "15ef8b96d21a331c791088c7218ef925e5ba45e0"
   }
 }

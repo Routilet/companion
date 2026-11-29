@@ -17,3 +17,5 @@ func shortPath(path string) string {
  if got == 0 || got >= uintptr(len(buf)) { return "" }
  return syscall.UTF16ToString(buf)
 }
+
+func ansiPage()int{n,_,_:=syscall.NewLazyDLL("kernel32.dll").NewProc("GetACP").Call();return int(n)}

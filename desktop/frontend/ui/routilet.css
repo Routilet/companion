@@ -106,3 +106,28 @@
 @layer content {
   .ui-prose{font-size:14px;line-height:1.8;max-width:76ch;overflow-wrap:anywhere} .ui-prose h1,.ui-prose h2,.ui-prose h3{margin:1.2em 0 .5em} .ui-prose p,.ui-prose ul{margin:.7em 0} .ui-prose code{font-family:var(--ui-mono);font-size:.9em;background:var(--ui-inset);padding:2px 5px;border-radius:4px} .ui-code{font:var(--ui-body)/1.65 var(--ui-mono);background:var(--ui-inset);border:1px solid var(--ui-line);border-radius:var(--ui-radius);padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;margin:0;tab-size:4} .ui-key{color:var(--ui-accent)} .ui-diff{background:var(--ui-danger-bg);color:var(--ui-danger);text-decoration:underline;text-decoration-thickness:1px}
 }
+
+/* About is a compact identity panel, not a settings form. These selectors
+   also override host application's generic dialog and prose geometry. */
+dialog.ui-dialog.ui-about-dialog{width:min(380px,calc(100vw - 24px));max-height:calc(100vh - 24px);padding:20px;box-sizing:border-box}
+.ui-about{min-width:0;color:var(--ui-text);font-size:var(--ui-body);line-height:1.6}
+.ui-about-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}
+.ui-about-head h2{font-size:var(--ui-heading);margin:0}
+.ui-about-identity{display:flex;flex-direction:column;align-items:center;text-align:center;gap:4px;padding:16px 8px 20px}
+.ui-about-identity img{display:block;width:76px;height:76px;object-fit:contain;margin-bottom:8px}
+.ui-about .ui-about-name{font-size:var(--ui-title);font-weight:650;letter-spacing:-.02em;line-height:1.3;margin:0}
+.ui-about .ui-about-version{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;color:var(--ui-muted);font-size:var(--ui-sm);font-variant-numeric:tabular-nums;margin:0}
+.ui-about .ui-about-description{max-width:32ch;text-wrap:pretty;font-size:var(--ui-body);line-height:1.7;margin:8px 0 2px;white-space:normal}
+.ui-about .ui-about-author{font-size:var(--ui-sm);color:var(--ui-muted);margin:0}
+.ui-about-links{border-top:1px solid var(--ui-line);border-bottom:1px solid var(--ui-line);padding:5px 0}
+.ui-about .ui-about-link,.ui-about-entry{display:flex;align-items:center;justify-content:space-between;gap:8px;text-align:left;min-height:36px;width:100%;white-space:normal;box-sizing:border-box}
+.ui-about-link>span:first-child,.ui-about-entry>span:first-child{min-width:0;overflow-wrap:anywhere}
+.ui-about-link-meta{display:flex;align-items:center;gap:6px;color:var(--ui-muted);font-size:var(--ui-sm);flex:none}
+.ui-about-link-meta .ui-icon{width:14px;height:14px}
+.ui-about .ui-about-footer{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;padding-top:12px;font-size:var(--ui-sm);color:var(--ui-muted)}
+.ui-about .ui-about-feedback{font-size:var(--ui-sm);margin:8px 0 0;color:var(--ui-muted);overflow-wrap:anywhere}
+.ui-about .ui-about-feedback[data-error="true"]{color:var(--ui-danger)}
+.ui-about-license{padding:8px 0;font-size:var(--ui-sm);color:var(--ui-muted);line-height:1.7}
+.ui-about-license summary{cursor:pointer;color:var(--ui-text)}
+.ui-about-license pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:180px;overflow:auto;font:var(--ui-sm)/1.6 var(--ui-mono);user-select:text}
+.ui-about.ui-about-inline{max-width:380px;margin:16px auto;padding:0}
