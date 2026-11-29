@@ -72,7 +72,7 @@ export function installManual(call:Call,canOpen:()=>boolean){
  function locate(){const b=Array.from(nav.querySelectorAll<HTMLButtonElement>("[data-entry]")).find(b=>b.dataset.entry===current);b?.scrollIntoView({block:"nearest"})}
  function notes(){
   current="";currentKey="";highlight();detail.replaceChildren(node("h2","使用约定"));
-  if(model)prose(detail,model.reference.notes||"此版本没有独立使用约定。");detail.scrollTop=0
+  if(model){prose(detail,model.reference.notes||"此版本没有独立使用约定。");detail.append(node("h2","关于 C Exam Kit"),node("p","资源版本："+model.reference.version+" · 作者：Annouimo"),node("p","工程代码：MIT；C99 组件、生成代码及示例：MIT-0；手册正文：CC BY 4.0。"),button("GitHub 开源仓库",()=>void call("OpenProjectLink","c-exam-kit",false).catch(e=>setStatus(String(e)))),button("反馈问题",()=>void call("OpenProjectLink","c-exam-kit",true).catch(e=>setStatus(String(e)))))}detail.scrollTop=0
  }
  function show(id:string,key=""){
   const e=entries.get(id);if(!e||!model)return;

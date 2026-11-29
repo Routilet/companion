@@ -13,3 +13,11 @@ func OpenOJLink(link string) error {
 	}
 	return launchDefault(link, true)
 }
+
+// OpenProjectLink only opens known project pages, never arbitrary webview URLs.
+func OpenProjectLink(project string, issues bool) error {
+ switch project { case "companion", "c-exam-kit": default: return errors.New("未知项目") }
+ link := "https://github.com/Routilet/"+project
+ if issues { link += "/issues" }
+ return launchDefault(link, true)
+}

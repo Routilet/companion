@@ -359,3 +359,5 @@ func main(){
 
 // CopyDiagnostic copies only text explicitly requested by the user in a message.
 func(d *Desktop) CopyDiagnostic(text string)error{if !d.native.Clipboard.SetText(text){return errors.New("无法写入系统剪贴板")};return nil}
+
+func(d *Desktop) OpenProjectLink(project string,issues bool)error{return localrun.OpenProjectLink(project,issues)}
