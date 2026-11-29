@@ -27,7 +27,7 @@ func shortTempPath(p string) string {
 // A new private directory directly under the system ProgramData folder.
 // Never reuse a shared, predictable application directory.
 func privateProgramDataTemp(prefix string)(string,error){
- root,e:=windows.GetKnownFolderPath(windows.FOLDERID_ProgramData,0)
+ root,e:=windows.KnownFolderPath(windows.FOLDERID_ProgramData,0)
  if e!=nil||!asciiPath(root){return "",fmt.Errorf("ProgramData 路径不可用: %v",e)}
  root,e=filepath.EvalSymlinks(root);if e!=nil||!asciiPath(root){return "",fmt.Errorf("ProgramData 路径不可用: %v",e)}
  u,e:=windows.GetCurrentProcessToken().GetTokenUser();if e!=nil{return "",e}
