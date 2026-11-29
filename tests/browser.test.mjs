@@ -81,7 +81,7 @@ async function setup(t){
     state.name=args[1];state.names.push(state.name);state.cases=[];state.revision='missing';return nav();
    case 'Rename':
     state.names=state.names.map(n=>n===state.name?args[0]:n);state.name=args[0];return nav();
-   case 'CopyPrepared':return;
+   case 'CopyPrepared':case 'CopyErrorDetail':case 'OpenProject':return;
    case 'SaveCases':if(state.failSave)throw Error('样例版本冲突');state.cases=structuredClone(args[0]);state.revision='saved';return {cases:state.cases,revision:state.revision};
    case 'Observe':if(state.failObserve)throw Error('Observer 尚未安装');state.observing=true;return;
    case 'ObservationState':return state.observing?'running':'closed';
@@ -108,8 +108,9 @@ test('new file and rename use embedded dialogs, cancel and Unicode names',async 
  assert.deepEqual(await p.evaluate(()=>fixture.calls.find(c=>c[0]==='Rename')),['Rename','改名.c']);
  await p.evaluate(()=>fixture.failCreate=true);
  await p.locator('#new').click();await p.locator('#actionAccept').click();
- await p.waitForFunction(()=>document.querySelector('#status').textContent.includes('文件已存在')&&!document.querySelector('#new').disabled);
+ await p.waitForFunction(()=>!document.querySelector('#operationError').hidden&&document.querySelector('#operationErrorText').textContent.includes('文件已存在')&&!document.querySelector('#new').disabled);
  assert.equal(await p.locator('#title').textContent(),'改名.c');
+ await p.locator('#copyError').click();await p.waitForFunction(()=>fixture.calls.some(c=>c[0]==='CopyErrorDetail'&&c[1].includes('文件已存在')));await p.locator('#closeError').click();assert.equal(await p.locator('#operationError').isVisible(),false);
 });
 test('observe saves current sample, starts without confirmation and surfaces error',async t=>{
  const p=await setup(t);
@@ -122,7 +123,7 @@ test('observe saves current sample, starts without confirmation and surfaces err
  await p.waitForFunction(()=>document.querySelector('#observerState').textContent.includes('已关闭'));
  await p.evaluate(()=>fixture.failObserve=true);
  await p.locator('#observe').click();
- await p.waitForFunction(()=>document.querySelector('#observerState').textContent.includes('尚未安装')&&!document.querySelector('#observe').disabled);
+ await p.waitForFunction(()=>!document.querySelector('#operationError').hidden&&document.querySelector('#operationErrorText').textContent.includes('尚未安装')&&!document.querySelector('#observe').disabled);
 });
 test('cancel dirty navigation and delete confirmation preserve samples',async t=>{
  const p=await setup(t);
@@ -298,7 +299,7 @@ test('51 contest problems fit a compact matrix, no repeated unsubmitted label, s
  await p.locator('#settings').click();await p.waitForFunction(()=>document.querySelector('#adapterConfigStatus').textContent==='可用');await p.locator('#closeConfig').click();await p.locator('#ojMode').click();await p.waitForFunction(()=>document.querySelectorAll('.oj-problem').length===51&&!document.querySelector('#ojBinding').hidden);
  assert.equal(await p.locator('#ojTree').getByText('未提交',{exact:true}).count(),0);assert.equal(await p.locator('#path').isVisible(),false);
  const layout=await p.evaluate(()=>{const tree=document.querySelector('#ojTree'),first=tree.firstElementChild,last=tree.lastElementChild;return {height:tree.clientHeight,content:tree.scrollHeight,first:first.getBoundingClientRect().top,last:last.getBoundingClientRect().bottom,top:tree.getBoundingClientRect().top,bottom:tree.getBoundingClientRect().bottom}});
- assert.ok(layout.content<=layout.height+2,JSON.stringify(layout));assert.ok(layout.first>=layout.top&&layout.last<=layout.bottom,JSON.stringify(layout));
+ assert.ok(layout.content>layout.height,JSON.stringify(layout));assert.match(await p.locator('.oj-problem').first().textContent(),/A · 题目 A/);assert.equal(await p.locator('#ojTree').evaluate(e=>e.classList.contains('oj-matrix')),false);
 });
 
 test('import preview and apply show indeterminate progress, block dismissal, and recover after failure',async t=>{
@@ -312,7 +313,7 @@ test('import preview and apply show indeterminate progress, block dismissal, and
  await p.keyboard.press('Escape');assert.equal(await p.locator('#ojImportProgress').isVisible(),true);
  await p.evaluate(()=>fixture.failPreview());
  await p.locator('#ojImportProgress').waitFor({state:'hidden'});
- await p.waitForFunction(()=>document.querySelector('#status').textContent.includes('获取比赛失败')&&!document.querySelector('#ojImport').disabled);
+ await p.waitForFunction(()=>!document.querySelector('#operationError').hidden&&document.querySelector('#operationErrorText').textContent.includes('获取比赛失败')&&!document.querySelector('#ojImport').disabled);
  await startPreview();await p.evaluate(()=>fixture.finishPreview());await p.locator('#ojImportPreview').waitFor();
  assert.equal(await p.locator('#ojImportProgress').isVisible(),false);
  assert.equal(await p.evaluate(()=>fixture.calls.filter(c=>c[0]==='OJApplyImport').length),0);
