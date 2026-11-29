@@ -80,7 +80,8 @@ func BuildPlan(result ImportResult, dir, ext, attach string, revision CaseRevisi
 		return Plan{}, errors.New("无效语言")
 	}
 	out := Plan{Title: result.Title, Directory: dir, AccountID: result.AccountID, Attach: attach, Rows: []PlanRow{}}
-	for _, p := range result.Problems {
+	for i, p := range result.Problems {
+		if p.Target.Kind == "contest" { p.ContestOrder = i+1 }
 		n, e := p.Filename(ext)
 		if e != nil {
 			return Plan{}, e

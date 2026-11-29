@@ -20,7 +20,8 @@ func BuildArchivePlanNamed(result ImportResult,dir,ext,attach,name string,inspec
  legacy:=false
  for _,p:=range result.Problems{n,_:=p.Filename(ext);path:=filepath.Join(dir,n);if b,e:=LoadBinding(path);e==nil&&b!=nil&&b.Target==p.Target{legacy=true;break}}
  group:="";if !legacy&&attach==""&&len(result.Problems)>0&&result.Problems[0].Target.Kind=="contest"{var e error;group,out.CanRename,e=archiveGroup(result,dir,ext,name);if e!=nil{return Plan{},e};out.FolderName=group}
- for _,p:=range result.Problems{
+ for i,p:=range result.Problems{
+  if p.Target.Kind=="contest"{p.ContestOrder=i+1}
   n,_:=p.Filename(ext);rel:=n;doc:=n+".md"
   if !legacy&&attach==""{folder:=strings.TrimSuffix(n,ext);if p.Target.Kind=="contest"{folder=filepath.Join(group,folder)};rel=filepath.Join(folder,n);doc="problem.md"}
   if attach!=""{rel=filepath.Base(attach);doc=rel+".md"}

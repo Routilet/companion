@@ -10,6 +10,7 @@ import (
 )
 
 type Binding struct {
+	ContestOrder int `json:"contestOrder,omitempty"` // Zero means an older binding without recorded order.
 	SchemaVersion int    `json:"schemaVersion"`
 	Adapter       string `json:"adapter"`
 	Title         string `json:"title"`
@@ -20,10 +21,10 @@ type Binding struct {
 }
 
 func (p Problem) Binding() Binding {
-	return Binding{SchemaVersion:1,Adapter:"accoding",Title:p.Title,Label:p.Label,SourceURL:p.SourceURL,Target:p.Target}
+	return Binding{SchemaVersion:1,Adapter:"accoding",Title:p.Title,Label:p.Label,SourceURL:p.SourceURL,Target:p.Target,ContestOrder:p.ContestOrder}
 }
 func (b Binding) validate() error {
-	if b.SchemaVersion != 1 || b.Adapter != "accoding" || b.Target.URL() == "" || b.SourceURL != b.Target.URL() || b.Title == "" || !validText(b.Title, 4096) || !validText(b.Label, 128) || !validText(b.ContestTitle,4096) {
+	if b.ContestOrder < 0 || b.ContestOrder > 200 || (b.ContestOrder != 0 && b.Target.Kind != "contest") || b.SchemaVersion != 1 || b.Adapter != "accoding" || b.Target.URL() == "" || b.SourceURL != b.Target.URL() || b.Title == "" || !validText(b.Title, 4096) || !validText(b.Label, 128) || !validText(b.ContestTitle,4096) {
 		return errors.New("题目关联文件无效")
 	}
 	return nil

@@ -19,6 +19,7 @@ type Sample struct {
 	Expected string `json:"expected"`
 }
 type Problem struct {
+	ContestOrder int `json:"-"` // Local, one-based position in the ordered import response.
 	Target    Target   `json:"target"`
 	Title     string   `json:"title"`
 	Label     string   `json:"label"`

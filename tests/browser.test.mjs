@@ -293,12 +293,15 @@ test('recent contests are the default import surface; link entry is optional',as
  await p.locator('#ojImportPreview button[value=cancel]').click();
  await p.locator('#ojImport').click();await p.locator('#ojImportMode').click();assert.equal(await p.locator('#ojImportURL').isVisible(),true);await p.locator('#ojImportURL').fill('https://accoding.buaa.edu.cn/problemset/42');assert.equal(await p.locator('#ojImportConfirm').isEnabled(),true);await p.locator('#ojImportDialog button[value=cancel]').click();
 });
-test('51 contest problems fit a compact matrix, no repeated unsubmitted label, selection stays visible',async t=>{
- const p=await setup(t);await p.setViewportSize({width:1040,height:720});await p.evaluate(()=>{fixture.ojAvailable=true;fixture.ojBinding={title:'很长的题目标题',label:'A',target:{kind:'contest',contestId:'1359',problemId:'1'}};fixture.ojItems=Array.from({length:51},(_,i)=>{const label=i<26?String.fromCharCode(65+i):'A'+String.fromCharCode(65+i-26);const path='/work/'+label+'.c';return {path,directory:'/work',group:'复习赛',binding:{title:'题目 '+label,label,contestTitle:'R-2026级C语言程序设计期末复习赛',target:{kind:'contest',contestId:'1359',problemId:String(i+1)}}}});fixture.ojJudges=Object.fromEntries(fixture.ojItems.map(x=>[x.path,{status:{accepted:false},checked:'2026-11-27T00:00:00Z'}]));fixture.cases=[{input:'1',expected:'2'}]});
+test('51 contest problems show titles in a scrollable list and preserve recorded order',async t=>{
+ const p=await setup(t);await p.setViewportSize({width:1040,height:720});await p.evaluate(()=>{fixture.ojAvailable=true;fixture.ojBinding={title:'很长的题目标题',label:'A',target:{kind:'contest',contestId:'1359',problemId:'1'}};fixture.ojItems=Array.from({length:51},(_,i)=>{const label=i<26?String.fromCharCode(65+i):'A'+String.fromCharCode(65+i-26);const path='/work/'+label+'.c';return {path,directory:'/work',group:'复习赛',binding:{title:'题目 '+label,label,contestOrder:51-i,contestTitle:'R-2026级C语言程序设计期末复习赛',target:{kind:'contest',contestId:'1359',problemId:String(i+1)}}}});fixture.ojJudges=Object.fromEntries(fixture.ojItems.map(x=>[x.path,{status:{accepted:false},checked:'2026-11-27T00:00:00Z'}]));fixture.cases=[{input:'1',expected:'2'}]});
  await p.locator('#settings').click();await p.waitForFunction(()=>document.querySelector('#adapterConfigStatus').textContent==='可用');await p.locator('#closeConfig').click();await p.locator('#ojMode').click();await p.waitForFunction(()=>document.querySelectorAll('.oj-problem').length===51&&!document.querySelector('#ojBinding').hidden);
  assert.equal(await p.locator('#ojTree').getByText('未提交',{exact:true}).count(),0);assert.equal(await p.locator('#path').isVisible(),false);
  const layout=await p.evaluate(()=>{const tree=document.querySelector('#ojTree'),first=tree.firstElementChild,last=tree.lastElementChild;return {height:tree.clientHeight,content:tree.scrollHeight,first:first.getBoundingClientRect().top,last:last.getBoundingClientRect().bottom,top:tree.getBoundingClientRect().top,bottom:tree.getBoundingClientRect().bottom}});
- assert.ok(layout.content<=layout.height+2,JSON.stringify(layout));assert.ok(layout.first>=layout.top&&layout.last<=layout.bottom,JSON.stringify(layout));
+ assert.ok(layout.content>layout.height,JSON.stringify(layout));
+ assert.equal(await p.locator('#ojTree').evaluate(e=>e.classList.contains('oj-matrix')),false);
+ assert.match(await p.locator('.oj-problem').first().textContent(),/AY · 题目 AY/);
+ assert.match(await p.locator('.oj-problem').last().textContent(),/A · 题目 A/);
 });
 
 test('import preview and apply show indeterminate progress, block dismissal, and recover after failure',async t=>{
