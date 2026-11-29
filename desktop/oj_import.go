@@ -114,7 +114,7 @@ func (d *Desktop) OJApplyImport(token string) (OJApplyResult, error) {
 	d.kitError=""
  var first localrun.Source
  packageRoot:="";cleanup:=func(){};for _,row:=range p.Rows{if row.Action=="create"&&strings.EqualFold(filepath.Ext(row.Name),".c"){var err error;packageRoot,cleanup,err=d.installedKit();if err!=nil{packageRoot="";d.kitError=err.Error()}else{d.kitError=""};break}};defer cleanup()
-	for _, row := range p.Rows {
+	for index, row := range p.Rows {
 		if row.Action == "skip" {
 			out.Skipped = append(out.Skipped, row.Name)
 			continue
@@ -150,7 +150,7 @@ func (d *Desktop) OJApplyImport(token string) (OJApplyResult, error) {
 				continue
 			}
 		}
-		if row.Action!="repair"{binding:=row.Problem().Binding();if binding.Target.Kind=="contest"{binding.ContestTitle=p.Title};e=ojadapter.SaveBinding(s.Path,binding)}
+		if row.Action!="repair"{binding:=row.Problem().Binding();if binding.Target.Kind=="contest"{binding.ContestTitle=p.Title;binding.ContestOrder=index+1};e=ojadapter.SaveBinding(s.Path,binding)}
   if e != nil {
 			out.Failed = append(out.Failed, row.Name+"：关联未保存；源码和已有样例保留："+e.Error())
 			continue

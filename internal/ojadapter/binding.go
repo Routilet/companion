@@ -17,13 +17,14 @@ type Binding struct {
 	SourceURL     string `json:"sourceUrl"`
 	Target        Target `json:"target"`
  ContestTitle string `json:"contestTitle,omitempty"`
+ ContestOrder int `json:"contestOrder,omitempty"`
 }
 
 func (p Problem) Binding() Binding {
 	return Binding{SchemaVersion:1,Adapter:"accoding",Title:p.Title,Label:p.Label,SourceURL:p.SourceURL,Target:p.Target}
 }
 func (b Binding) validate() error {
-	if b.SchemaVersion != 1 || b.Adapter != "accoding" || b.Target.URL() == "" || b.SourceURL != b.Target.URL() || b.Title == "" || !validText(b.Title, 4096) || !validText(b.Label, 128) || !validText(b.ContestTitle,4096) {
+	if b.ContestOrder<0||b.ContestOrder>200||b.SchemaVersion != 1 || b.Adapter != "accoding" || b.Target.URL() == "" || b.SourceURL != b.Target.URL() || b.Title == "" || !validText(b.Title, 4096) || !validText(b.Label, 128) || !validText(b.ContestTitle,4096) {
 		return errors.New("题目关联文件无效")
 	}
 	return nil
