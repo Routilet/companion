@@ -122,7 +122,14 @@ test('observe saves current sample, starts without confirmation and surfaces err
  await p.waitForFunction(()=>document.querySelector('#observerState').textContent.includes('已关闭'));
  await p.evaluate(()=>fixture.failObserve=true);
  await p.locator('#observe').click();
- await p.waitForFunction(()=>document.querySelector('#observerState').textContent.includes('尚未安装')&&!document.querySelector('#observe').disabled);
+ await p.waitForFunction(()=>document.querySelector('#messages').textContent.includes('尚未安装')&&!document.querySelector('#observe').disabled);
+ const message=p.locator('#messages .message[data-kind="error"]').first();
+ assert.equal(await message.isVisible(),true);
+ assert.equal(await message.getByText('详情',{exact:true}).isVisible(),true);
+ await p.locator('#add').click();
+ assert.equal(await message.isVisible(),true);
+ await message.getByRole('button',{name:'关闭提示：Observer 启动或运行失败'}).click();
+ assert.equal(await message.count(),0);
 });
 test('cancel dirty navigation and delete confirmation preserve samples',async t=>{
  const p=await setup(t);
